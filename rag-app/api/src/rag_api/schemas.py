@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _NODE_ID_RE = re.compile(r"^N-[A-Z0-9-]+$")
 
@@ -125,6 +125,7 @@ class AskResponse(BaseModel):
     language: str
     node_id: str
     node_name_fa: str | None
+    answer_id: str | None = None
     citations: list[CitationOut]
     sources: list[SourceOut]
     related: RelatedOut
@@ -135,53 +136,10 @@ class AskResponse(BaseModel):
     timings_s: dict[str, float]
 
 
-class PromoteCitationIn(BaseModel):
-    label: str
-    valid: bool = True
-    granularity: str | None = None
-    reason: str | None = None
-
-
-class PromoteSourceIn(BaseModel):
-    label: str
-    document_id: str
-    version: str = "1.0"
-    language: str
-    order: int
-    excerpt: str = ""
-    heading_path: list[str] = []
-    page: int | None = None
-    paragraph: int | None = None
-
-
 class PromoteRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
-    node_id: str
-    text: str = Field(min_length=1)
-    language: Literal["fa", "en"]
-    status: Literal[
-        "answered",
-        "insufficient_context",
-        "not_found_in_scope",
-        "out_of_scope",
-    ] = "answered"
-    citations: list[PromoteCitationIn] = Field(default_factory=list)
-    sources: list[PromoteSourceIn] = Field(default_factory=list)
+    """Promote accepts an empty body; any extra client fields are ignored."""
 
-    @field_validator("question", "text", mode="before")
-    @classmethod
-    def _strip_text(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip()
-        return value
-
-    @field_validator("node_id")
-    @classmethod
-    def _normalize_node_id(cls, value: str) -> str:
-        normalized = value.strip().upper()
-        if not _NODE_ID_RE.fullmatch(normalized):
-            raise ValueError("node_id must match ^N-[A-Z0-9-]+$")
-        return normalized
+    model_config = ConfigDict(extra="ignore")
 
 
 class PromoteResponse(BaseModel):

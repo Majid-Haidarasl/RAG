@@ -5,7 +5,6 @@ import type {
   AskResponse,
   HealthResponse,
   NodesResponse,
-  PromoteRequest,
   PromoteResponse,
 } from './types'
 
@@ -39,12 +38,10 @@ export function useAsk() {
 
 export function usePromote() {
   return useMutation({
-    mutationFn: ({
-      answerId,
-      body,
-    }: {
-      answerId: string
-      body: PromoteRequest
-    }) => apiPost<PromoteResponse>(`/api/answers/${encodeURIComponent(answerId)}/promote`, body),
+    mutationFn: (answerId: string) =>
+      apiPost<PromoteResponse>(
+        `/api/answers/${encodeURIComponent(answerId)}/promote`,
+        {},
+      ),
   })
 }

@@ -16,7 +16,6 @@ import Typography from '@mui/material/Typography'
 import { ApiError } from '../api/client'
 import { usePromote } from '../api/hooks'
 import type { AskResponse, PromoteResponse } from '../api/types'
-import { answerSourceId } from '../lib/answerId'
 import { formatCitationLabel, splitCitations } from '../lib/citations'
 import { toPersianDigits } from '../lib/digits'
 import { errorMessage, statusView, type StatusIcon } from '../lib/status'
@@ -53,38 +52,17 @@ export function AnswerCard({ answer, question, onCiteClick }: AnswerCardProps) {
   const promote = usePromote()
   const [promoteOk, setPromoteOk] = useState<PromoteResponse | null>(null)
   const [promoteErr, setPromoteErr] = useState<string | null>(null)
-  const canPromote = answer.status === 'answered' && answer.grounded
+  const canPromote =
+    answer.status === 'answered' && answer.grounded && Boolean(answer.answer_id)
 
   const handlePromote = async () => {
+    if (!answer.answer_id) {
+      return
+    }
     setPromoteOk(null)
     setPromoteErr(null)
     try {
-      const answerId = await answerSourceId(answer.node_id, question, answer.text)
-      const language = answer.language === 'fa' || answer.language === 'en'
-        ? answer.language
-        : 'fa'
-      const result = await promote.mutateAsync({
-        answerId,
-        body: {
-          question,
-          node_id: answer.node_id,
-          text: answer.text,
-          language,
-          status: answer.status,
-          citations: answer.citations,
-          sources: answer.sources.map((source) => ({
-            label: source.label,
-            document_id: source.document_id,
-            version: source.version,
-            language: source.language,
-            order: source.order,
-            excerpt: source.excerpt,
-            heading_path: source.heading_path,
-            page: source.page,
-            paragraph: source.paragraph,
-          })),
-        },
-      })
+      const result = await promote.mutateAsync(answer.answer_id)
       setPromoteOk(result)
     } catch (err) {
       const message =

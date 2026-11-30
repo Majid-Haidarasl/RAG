@@ -101,6 +101,7 @@ export type AskResponse = {
   language: string
   node_id: string
   node_name_fa: string | null
+  answer_id: string | null
   citations: CitationOut[]
   sources: SourceOut[]
   related: RelatedOut
@@ -109,26 +110,6 @@ export type AskResponse = {
   model: string | null
   prompt_version: string | null
   timings_s: Record<string, number>
-}
-
-export type PromoteRequest = {
-  question: string
-  node_id: string
-  text: string
-  language: 'fa' | 'en'
-  status: QaStatus
-  citations: CitationOut[]
-  sources: Array<{
-    label: string
-    document_id: string
-    version: string
-    language: string
-    order: number
-    excerpt: string
-    heading_path: string[]
-    page: number | null
-    paragraph: number | null
-  }>
 }
 
 export type PromoteResponse = {
