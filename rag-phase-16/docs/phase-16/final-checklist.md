@@ -13,17 +13,18 @@ Statuses:
 * **planned** — not yet done when the check runs: only the release tag v1.0. The check runs before the tag
   can exist, so the file keeps it as `planned`; the tag was set after the final run passed (see below).
 
-Totals: 80 deliverables — done 63, external 13, run 3, planned 1.
+Totals: 80 deliverables — done 64, external 12, run 3, planned 1.
 
 A phase is `done` when nothing is left to do in it: its items are done or run here, or delivered in their own
-folder. Phase 2 is `external` (all of it lives in `rag-phase-02`); Phase 16 is `partial` until the v1.0 tag is set.
+folder. Phase 2 is `done` (kit ships `config/model-registry.yaml`; the other phase-2 items stay `external` in
+`rag-phase-02`). Phase 16 is `partial` until the v1.0 tag is set.
 
 ## Per phase
 
 | Phase | Topic | Deliverables | Status |
 |---|---|---|---|
 | 1 | Domain discovery & corpus | 8 | done |
-| 2 | Offline model baseline | 5 | external |
+| 2 | Offline model baseline | 5 | done |
 | 3 | DDD architecture & skeleton | 6 | done |
 | 4 | Ingestion & chunking | 5 | done |
 | 5 | Knowledge lifecycle & duplicates | 4 | done |
@@ -54,7 +55,7 @@ folder. Phase 2 is `external` (all of it lives in `rag-phase-02`); Phase 16 is `
 | 2 | docs/phase-02/offline-model-baseline.md | external | — | repository folder rag-phase-02 |
 | 2 | docs/phase-02/model-usage-guide.md | external | — | repository folder rag-phase-02 |
 | 2 | docs/phase-02/prompt-test-plan.md | external | — | repository folder rag-phase-02 |
-| 2 | config/model-registry.yaml | external | — | repository folder rag-phase-02; the kit's model settings live in config/rag.yaml and config/judge.yaml |
+| 2 | config/model-registry.yaml | done | `config/model-registry.yaml` | measured source rag-phase-02 registry 0.3.0 (verbatim); other phase-2 items stay external in rag-phase-02; runtime embed/chat names still config/rag.yaml and config/judge.yaml |
 | 2 | experiments/phase-02/ (sample prompt runs + results) | external | — | repository folder rag-phase-02 |
 | 3 | docs/phase-03/ddd-architecture.md | done | `docs/phase-03/ddd-architecture.md` |  |
 | 3 | docs/phase-03/domain-model-spec.md | done | `docs/phase-03/domain-model-spec.md` |  |
@@ -137,8 +138,8 @@ Every phase from 4 to 16 printed `status: PASS`.
 
 | Item | Value |
 |---|---|
-| `checklist:` line | `deliverables=80 done=63 external=13 run=3 planned=1 phases=16 problems=0` |
-| `checklist_phases:` line | `1=done 2=external 3=done … 15=done 16=partial` (3–15 all done) |
+| `checklist:` line | `deliverables=80 done=64 external=12 run=3 planned=1 phases=16 problems=0` |
+| `checklist_phases:` line | `1=done 2=done 3=done … 15=done 16=partial` (3–15 all done; phase 2 done because the kit ships the registry, other phase-2 items remain external in rag-phase-02) |
 | Tests | about 1840 core and 46 api; a few may be skipped depending on the machine |
 | Coverage | line 96.3 % (13977/14509), branch 89.8 % (3595/4002), 292 modules |
 | Release check | `status: PASS`, 12/12 checks ok, `readiness: ready=yes live_confirmed=4/4` |

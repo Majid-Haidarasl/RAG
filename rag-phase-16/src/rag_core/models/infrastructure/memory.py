@@ -1,16 +1,29 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from rag_core.models.domain.model import (
     PHASE2_BASELINE,
     ModelRegistryEntry,
     PromptTemplate,
 )
+from rag_core.models.infrastructure.registry_yaml import load_model_registry_entries
 from rag_core.shared_kernel.errors import NotFoundError
 
 
 class InMemoryModelRegistry:
-    def __init__(self, entries: list[ModelRegistryEntry] | None = None) -> None:
-        items = entries if entries is not None else list(PHASE2_BASELINE)
+    def __init__(
+        self,
+        entries: list[ModelRegistryEntry] | None = None,
+        *,
+        path: Path | None = None,
+    ) -> None:
+        if entries is not None:
+            items = entries
+        elif path is not None:
+            items = load_model_registry_entries(path)
+        else:
+            items = list(PHASE2_BASELINE)
         self._items = {e.model_id: e for e in items}
 
     def get(self, model_id: str) -> ModelRegistryEntry:

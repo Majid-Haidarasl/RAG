@@ -25,7 +25,7 @@ docs:
   - {path: docs/technical/README.md, min_chars: 600, markers: ["architecture.md", "operations.md"]}
   - {path: docs/technical/architecture.md, min_chars: 2000, markers: ["src/rag_core", "shared_kernel"]}
   - {path: docs/technical/operations.md, min_chars: 1500, markers: ["setup_and_test.sh", "results/"]}
-  - {path: docs/phase-16/final-checklist.md, min_chars: 1500, markers: ["release tag v1.0", "done 63"]}
+  - {path: docs/phase-16/final-checklist.md, min_chars: 1500, markers: ["release tag v1.0", "done 64"]}
   - {path: eval/evidence/README.md, min_chars: 1500, markers: ["results/phase-08", "eval/results", "results/phase-15"]}
   - {path: presentation/README.md, min_chars: 300, markers: ["build_slides.js", "armanrayan-rag-core.pptx"]}
   - {path: presentation/demo-script.md, min_chars: 1000, markers: ["bash scripts/setup_and_test.sh"]}

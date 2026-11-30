@@ -119,8 +119,9 @@ class PromptAssembler:
         return text
 
 
-# Phase 2 baseline entries (config/model-registry.yaml 0.3.0), recorded as
-# domain defaults so tests can assert the selected models without I/O.
+# Phase 2 baseline entries mirroring config/model-registry.yaml 0.3.0
+# (id / role / ollama_name / embedding_dim / limits). I/O-free fallback when the
+# kit YAML is missing or invalid; production loads the YAML via the registry adapter.
 PHASE2_BASELINE = (
     ModelRegistryEntry(
         model_id="emb-bge-m3",
