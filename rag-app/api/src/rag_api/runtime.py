@@ -149,7 +149,7 @@ def _make_service(
 def build_runtime(settings: ApiSettings) -> RagRuntime:
     root = settings.core_root
     rag = load_settings(settings.rag_config_path)
-    corpus = build_corpus_records(root)
+    corpus = build_corpus_records(root, settings=rag)
     if corpus.failures:
         logger.warning(
             "corpus build reported %d failure(s): %s",

@@ -82,24 +82,34 @@ including the 3 Persian PDFs (J = 0.86, 0.97, 0.96). See
 
 ## Optional LVM page text (scanned / visual layout)
 
-When `ingestion.lvm.enabled` is true in `config/rag.yaml`, scanned pages
+When `ingestion.lvm.enabled` is true in `config/rag.yaml`, corpus build
+(`build_corpus_records`), `scripts/run_corpus_ingest.py`,
+`scripts/run_corpus_dedup.py`, and the `rag-app` API runtime resolve an
+`OllamaLvmAdapter` once and pass it into `ingest_file`. Scanned PDF pages
 (`is_scanned`) or documents flagged `visual_layout` in metadata are rendered
 with `pdfplumber` `page.to_image` at `ingestion.lvm.dpi` (default `150`) and
 read through `LvmPort` (`lvm-qwen2.5vl-3b` / `qwen2.5vl:3b`, `keep_alive: 0`).
-Resulting chunks are stored separately with `extraction="lvm"` (never merged
-silently into text-layer chunks). Prompt: `config/prompts/lvm/page_text.yaml`.
+Only suffixes in `LVM_SUPPORTED_SUFFIXES` (currently `.pdf`) are eligible;
+images can be added later by extending that constant. Resulting chunks are
+stored separately with `extraction="lvm"` (never merged silently into
+text-layer chunks). Prompt: `config/prompts/lvm/page_text.yaml`.
 
-Rendering needs optional extra `rag-core[lvm]` (`Pillow`, `pypdfium2`). If those
-libraries are missing or a page cannot be rendered, the pipeline keeps the
-existing deferred-LVM warning and does not invent OCR text.
+Rendering needs optional extra `rag-core[lvm]` (`Pillow`, `pypdfium2`) and a
+reachable local Ollama with the vision model installed. If extras or Ollama
+are missing, the factory logs one clear warning and continues **without** LVM
+(same deferred-LVM warning on scanned pages; ingest does not crash). Per-page
+render failures also keep the deferred warning and do not invent OCR text.
 
 <div dir="rtl">
 
 ## استخراج اختیاری با مدل بینایی
 
-اگر `ingestion.lvm.enabled` روشن باشد، صفحه‌های اسکن‌شده یا سندهای دارای
-`visual_layout` به تصویر تبدیل می‌شوند و متنشان با مدل بینایی خوانده می‌شود.
-تکه‌های حاصل با برچسب `extraction="lvm"` جدا می‌مانند. بدون بستهٔ اختیاری
-`rag-core[lvm]` همان هشدار قبلی «استخراج به‌تعویق‌افتاده» می‌ماند.
+اگر `ingestion.lvm.enabled` در `config/rag.yaml` روشن باشد، ساخت پیکره،
+اسکریپت‌های `run_corpus_ingest` / `run_corpus_dedup` و زمان‌اجرای
+`rag-app` آداپتر بینایی را می‌سازند و به `ingest_file` می‌دهند. فعلاً فقط
+پسوند `.pdf` (ثابت `LVM_SUPPORTED_SUFFIXES`) پشتیبانی می‌شود. بدون بستهٔ
+اختیاری `rag-core[lvm]` یا بدون `Ollama` در دسترس، یک هشدار ثبت می‌شود و
+استخراج بینایی خاموش می‌ماند؛ همان هشدار «استخراج به‌تعویق‌افتاده» روی
+صفحه‌های اسکن‌شده می‌ماند و فرایند از کار نمی‌افتد.
 
 </div>
