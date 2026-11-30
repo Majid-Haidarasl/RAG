@@ -1,5 +1,7 @@
 """Phase 12 config/projects.yaml loader."""
 
+from datetime import date
+
 import pytest
 
 from rag_core.projects.infrastructure.config import (
@@ -16,6 +18,7 @@ def test_shipped_config() -> None:
     s = load_project_settings(CONFIG)
     assert s.config_version == "0.12.0" and s.case == "AR-ISS-024"
     assert (s.cycle.id, s.cycle.cutoff) == ("1403-Q2", "1403-06-31")
+    assert s.as_of == date(2026, 11, 30)
     assert s.storage.csv_dir == "exports/project-tracking"
     assert (
         s.model.model == "qwen3:8b"
@@ -89,6 +92,7 @@ def test_defaults_when_empty() -> None:
         {"prioritization": {"weights": {"risk": 0.5}}},
         {"prioritization": {"caps": {"height": 3}}},
         {"live": {"languages": ["de"]}},
+        {"gap_thresholds": {"as_of": "not-a-date"}},
     ],
 )
 def test_invalid_config_is_rejected(data: dict) -> None:

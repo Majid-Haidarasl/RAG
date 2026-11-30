@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -104,6 +105,7 @@ class ProjectSettings:
         }
     )
     gap_thresholds: GapThresholds = field(default_factory=GapThresholds)
+    as_of: date | None = None  # Gregorian ISO from gap_thresholds.as_of; OD age_days
     prioritization: PrioritySettings = field(default_factory=PrioritySettings)
     model: ModelSettings = field(default_factory=ModelSettings)
     live: LiveSettings = field(default_factory=LiveSettings)
@@ -197,10 +199,22 @@ def _priority(data: Any) -> PrioritySettings:
     )
 
 
+def _parse_as_of(raw: Any) -> date | None:
+    if raw is None or raw == "":
+        return None
+    try:
+        return date.fromisoformat(str(raw))
+    except ValueError as exc:
+        raise InvariantError(
+            f"gap_thresholds.as_of must be an ISO Gregorian date (YYYY-MM-DD), got {raw!r}"
+        ) from exc
+
+
 def _gap_thresholds(
     data: Any, *, rubric_path: Path | None = None
-) -> GapThresholds:
+) -> tuple[GapThresholds, date | None]:
     data = dict(data or {})
+    as_of = _parse_as_of(data.pop("as_of", None))
     allowed = {"outdated_days", "confidence_min", "judge_min_total", "judge_out_of"}
     unknown = sorted(set(data) - allowed)
     if unknown:
@@ -213,11 +227,16 @@ def _gap_thresholds(
         rubric = default_rubric()
     judge_min = data.get("judge_min_total")
     judge_out = data.get("judge_out_of")
-    return GapThresholds(
-        outdated_days=int(data.get("outdated_days", 365)),
-        confidence_min=float(data.get("confidence_min", 0.45)),
-        judge_min_total=int(judge_min) if judge_min is not None else rubric.accept_total,
-        judge_out_of=int(judge_out) if judge_out is not None else rubric.out_of,
+    return (
+        GapThresholds(
+            outdated_days=int(data.get("outdated_days", 365)),
+            confidence_min=float(data.get("confidence_min", 0.45)),
+            judge_min_total=int(judge_min)
+            if judge_min is not None
+            else rubric.accept_total,
+            judge_out_of=int(judge_out) if judge_out is not None else rubric.out_of,
+        ),
+        as_of,
     )
 
 
@@ -227,13 +246,17 @@ def project_settings_from_dict(
     unknown = sorted(set(data) - TOP_KEYS)
     if unknown:
         raise InvariantError(f"unknown projects config sections: {', '.join(unknown)}")
+    gap_thresholds, as_of = _gap_thresholds(
+        data.get("gap_thresholds"), rubric_path=rubric_path
+    )
     return ProjectSettings(
         config_version=str(data.get("config_version", "0.12.0")),
         case=str(data.get("case", "AR-ISS-024")),
         cycle=_plain(CycleSettings, data.get("cycle"), "cycle"),
         storage=_plain(StorageSettings, data.get("storage"), "storage"),
         gap_rules=_gap_rules(data.get("gap_rules")),
-        gap_thresholds=_gap_thresholds(data.get("gap_thresholds"), rubric_path=rubric_path),
+        gap_thresholds=gap_thresholds,
+        as_of=as_of,
         prioritization=_priority(data.get("prioritization")),
         model=_plain(ModelSettings, data.get("model"), "model"),
         live=_plain(LiveSettings, data.get("live"), "live"),

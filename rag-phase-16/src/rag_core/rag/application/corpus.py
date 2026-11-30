@@ -17,6 +17,7 @@ from rag_core.hierarchy.application.workflows import catalog_index, load_and_val
 from rag_core.hierarchy.domain.validation import normalize_confidentiality
 from rag_core.ingestion.application.pipeline import ingest_file
 from rag_core.knowledge.application.lifecycle import KnowledgeLifecycleService
+from rag_core.knowledge.domain.model import KnowledgeItem
 from rag_core.rag.application.indexing import records_from_lifecycle
 from rag_core.rag.domain.records import ChunkRecord
 from rag_core.rag.infrastructure.config import RagSettings, load_settings
@@ -36,6 +37,7 @@ class CorpusIndexInput:
     files: int
     failures: list[dict[str, str]] = field(default_factory=list)
     seconds: float = 0.0
+    items: list[KnowledgeItem] = field(default_factory=list)
 
 
 def load_scope(registry_dir: Path) -> HierarchyScope:
@@ -86,9 +88,15 @@ def build_corpus_records(
     lifecycle = KnowledgeLifecycleService()
     for doc in docs:
         lifecycle.ingest(doc, effective_from=CORPUS_EFFECTIVE)
+    items = lifecycle.items()
     records = records_from_lifecycle(
-        lifecycle.items(), docs, owner_of=scope.owner_of, layer_of=scope.layer_of
+        items, docs, owner_of=scope.owner_of, layer_of=scope.layer_of
     )
     return CorpusIndexInput(
-        records, scope, len(paths), failures, time.perf_counter() - t0
+        records,
+        scope,
+        len(paths),
+        failures,
+        time.perf_counter() - t0,
+        items=items,
     )

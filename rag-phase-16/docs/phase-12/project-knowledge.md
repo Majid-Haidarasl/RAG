@@ -67,9 +67,14 @@ Each project's numbers (progress, remaining, contract) must appear in the active
 | JT | judge_below_threshold | judge total < rubric `accept_total` (`GapThresholds.judge_min_total`) | high |
 | LC | low_confidence | confidence < `gap_thresholds.confidence_min` | medium |
 
-Gap ids are `RULE:subject` (e.g. `DEP:AR-ISS-024/WIN`); gaps are sorted by severity, rule order and subject. Rules can be switched off or re-graded in `config/projects.yaml`. OD/CF/JT/LC read optional quality views on `GapInputs` (`knowledge_ages`, `conflicts`, `judge_scores`, `confidences`) and thresholds from `gap_thresholds` (JT defaults to the Phase 10 rubric `accept_total`).
+Gap ids are `RULE:subject` (e.g. `DEP:AR-ISS-024/WIN`); gaps are sorted by severity, rule order and subject. Rules can be switched off or re-graded in `config/projects.yaml`. OD/CF/JT/LC read quality views on `GapInputs` (`knowledge_ages`, `conflicts`, `judge_scores`, `confidences`) and thresholds from `gap_thresholds` (JT defaults to the Phase 10 rubric `accept_total`). Project/RFP check scripts fill those views through a shared loader (`quality_sources.load_quality_gap_payload`):
 
-Expected on the shipped data: RG 2, DEP 2 (`AR-ISS-024/WIN`, `AR-ISS-024/LEG`), CH 3, SC 3, plus one KL gap per AR-ISS-024 sub-issue with knowledge lacks in the Phase 9 digest.
+* **OD** — `KnowledgeVersion.effective_from` on corpus lifecycle items; `age_days` uses the deterministic Gregorian `gap_thresholds.as_of` (never `date.today()`).
+* **CF** — IKE `RelationType.CONFLICTS` edges on the case graph. The shipped `IkeGraphBuilder` does not emit conflicts, so CF stays empty until edges are authored.
+* **JT** — newest `results/phase-10/judge-check-*.json` rule/key results when present; missing files → empty JT (no crash).
+* **LC** — newest `results/phase-08/rag-demo-*.json` live answer `confidence` values when present; missing files → empty LC.
+
+Expected on the shipped data (registry/IKE only, quality kwargs omitted): RG 2, DEP 2 (`AR-ISS-024/WIN`, `AR-ISS-024/LEG`), CH 3, SC 3, plus one KL gap per AR-ISS-024 sub-issue with knowledge lacks in the Phase 9 digest. With corpus ages and `as_of: 2026-11-30` / `outdated_days: 365`, project and RFP checks also emit one **OD** gap per corpus document whose active version is older than the limit (today that is every ingested document with `effective_from=2024-10-01`). CF/JT/LC stay at zero until CONFLICTS edges or phase-08/10 result files exist.
 
 ## 4. Prioritization
 
