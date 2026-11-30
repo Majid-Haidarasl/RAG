@@ -26,6 +26,7 @@ class SubItemView:
     depends_on: tuple[str, ...] = ()  # sibling codes
     acceptance_output: str = ""
     reserved_decision: bool = False
+    executor_ids: tuple[str, ...] = ()  # resolved EX-… ids from registry names
 
     def __post_init__(self) -> None:
         if "/" not in self.item_id or not self.owner_node:
@@ -55,6 +56,8 @@ class IssueView:
     contract_ref: str = ""
     related_documents: tuple[str, ...] = ()
     reserved_decision: bool = False
+    related_issues: tuple[str, ...] = ()
+    duplicate_of: str | None = None
     sub_items: tuple[SubItemView, ...] = ()
 
     def sub_item(self, code: str) -> SubItemView:

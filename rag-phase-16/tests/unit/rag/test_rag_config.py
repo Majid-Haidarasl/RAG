@@ -39,6 +39,7 @@ def test_shipped_config_matches_phase2_decisions() -> None:
     assert (
         ROOT / s.knowledge.embedding_dedup.prompt_dir / "embedding_dedup.yaml"
     ).is_file()
+    assert s.ike.similar_issue_min_score == 0.25
 
 
 def test_defaults_when_sections_missing() -> None:
@@ -47,6 +48,7 @@ def test_defaults_when_sections_missing() -> None:
     assert s.ingestion.lvm.enabled is False and s.ingestion.lvm.dpi == 150
     assert s.knowledge.embedding_dedup.enabled is False
     assert s.knowledge.embedding_dedup.same_threshold == 0.92
+    assert s.ike.similar_issue_min_score == 0.25
 
 
 def test_unknown_keys_rejected() -> None:

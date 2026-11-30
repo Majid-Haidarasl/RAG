@@ -61,6 +61,9 @@ knowledge:
 index:
   path: .rag-index/phase-08.sqlite   # local cache, not committed
 
+ike:
+  similar_issue_min_score: 0.25      # IssueComparator related floor for SIMILAR_ISSUE edges
+
 ingestion:
   lvm:
     enabled: false                   # scanned / visual_layout pages; needs optional extra "lvm"

@@ -55,10 +55,19 @@ from rag_core.executors.infrastructure.hierarchy_acl import HierarchyTeamDirecto
 from rag_core.executors.infrastructure.issues_acl import referral_requests
 from rag_core.hierarchy.application.workflows import load_and_validate
 from rag_core.ike.application.services import IkeService
+from rag_core.ike.domain.model import RelationType
 from rag_core.ike.domain.summary import digest
-from rag_core.ike.infrastructure.executors_acl import referrals_by_item
+from rag_core.ike.infrastructure.conflict_pairs import (
+    conflict_pairs_path,
+    load_conflict_pairs,
+)
+from rag_core.ike.infrastructure.executors_acl import (
+    executor_ids_by_item,
+    referrals_by_item,
+)
 from rag_core.ike.infrastructure.issues_acl import issue_view
 from rag_core.ike.infrastructure.retrieval_acl import RetrieverKnowledgeSearch
+from rag_core.ike.infrastructure.similar_pairs import similar_issue_pairs
 from rag_core.issues.application.services import load_issue_registry
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
 from rag_core.judging.application.services import LlmJudge, judge_all
@@ -170,7 +179,17 @@ def ike_digest(root: Path, settings: RagSettings, corpus, org, issues, case_id: 
     if case is None or not executors:
         raise RuntimeError(f"{case_id} or the executor registry is missing")
     plans = ExecutorMatchingService(loaded.repository()).plans(referral_requests(case))
-    view = issue_view(case)
+    named = {
+        str(sub.identifier): tuple(sub.executors)
+        for sub in case.subissues
+        if sub.executors
+    }
+    view = issue_view(case, executor_ids_by_item(named, executors))
+    similar = similar_issue_pairs(
+        case, list(issues), min_score=settings.ike.similar_issue_min_score
+    )
+    known_docs = {str(r.document_id) for r in corpus.records}
+    conflicts = load_conflict_pairs(conflict_pairs_path(root), known_docs)
     lexical = build_retriever(
         corpus.records, scope=corpus.scope, config=settings.retrieval
     )
@@ -179,9 +198,38 @@ def ike_digest(root: Path, settings: RagSettings, corpus, org, issues, case_id: 
         top_k=TOP_K,
         min_lexical=settings.qa.evidence_min_lexical,
         min_vector=settings.qa.evidence_min_vector,
+        similar_issue_min_score=settings.ike.similar_issue_min_score,
     )
-    graph = ike.build(view, referrals_by_item(plans, executors), ike.compare(view))
+    graph = ike.build(
+        view,
+        referrals_by_item(plans, executors),
+        ike.compare(view),
+        similar_pairs=similar,
+        conflict_pairs=conflicts,
+    )
     return digest(view, graph), executors, graph
+
+
+def similar_issue_report(graph) -> dict[str, object]:
+    """SIMILAR_ISSUE edge count and top 5 pairs (by score) for the project-check report."""
+    if graph is None:
+        return {"count": 0, "top5": []}
+    edges = sorted(
+        graph.of_type(RelationType.SIMILAR_ISSUE),
+        key=lambda r: (-r.confidence.value, r.source_id, r.target_id),
+    )
+    return {
+        "count": len(edges),
+        "top5": [
+            {
+                "source": r.source_id,
+                "target": r.target_id,
+                "score": r.confidence.value,
+                "note": r.source_note,
+            }
+            for r in edges[:5]
+        ],
+    }
 
 
 def probe_ollama(
@@ -639,6 +687,11 @@ def main() -> int:
         "evidence": evidence.to_dict() if evidence else None,
         "projects": [o.to_dict() for o in overview],
         "matrix": matrix,
+        "ike": {
+            "case": pset.case,
+            "relation_counts": ike_graph.counts() if ike_graph is not None else {},
+            "similar_issue": similar_issue_report(ike_graph),
+        },
         "gaps": report.to_dict(),
         "prioritization": result.to_dict() if result else None,
         "briefs": {
@@ -691,6 +744,18 @@ def main() -> int:
         f"cycle: {cycle_id} cutoff={cutoff} case={pset.case} ike_items={len(ike.items) if ike else 0} "
         f"executors={len(executors)}"
     )
+    if ike_graph is not None:
+        rel_counts = ike_graph.counts()
+        print(
+            "ike_relations: "
+            + " ".join(f"{k}={v}" for k, v in rel_counts.items())
+        )
+        sim = similar_issue_report(ike_graph)
+        print(f"similar_issue: count={sim['count']}")
+        for row in sim["top5"]:  # type: ignore[union-attr]
+            print(
+                f"  {row['source']} -> {row['target']} score={row['score']:.4f}"
+            )
     if registry is not None:
         print(
             f"registry: projects={len(registry.projects)} records={len(registry.records)} ("

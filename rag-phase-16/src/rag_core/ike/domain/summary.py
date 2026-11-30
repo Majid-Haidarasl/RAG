@@ -71,6 +71,9 @@ class SubItemDigest:
     knowledge: tuple[str, ...]
     suggested: tuple[str, ...]
     depends_on: tuple[str, ...]
+    blocked_by: tuple[str, ...]
+    supports: tuple[str, ...]
+    worked_on: tuple[str, ...]
     lacks: tuple[tuple[str, str], ...]
     acceptance: str
 
@@ -79,6 +82,9 @@ class SubItemDigest:
 class IssueDigest:
     issue: IssueView
     items: tuple[SubItemDigest, ...]
+    similar_issues: tuple[tuple[str, float], ...] = ()
+    conflicts: tuple[tuple[str, str], ...] = ()
+    relation_counts: dict[str, int] | None = None
 
     @property
     def item_ids(self) -> tuple[str, ...]:
@@ -124,6 +130,18 @@ def digest(issue: IssueView, graph: IkeGraph) -> IssueDigest:
                     r.target_id
                     for r in graph.outgoing(sub.item_id, RelationType.DEPENDS_ON)
                 ),
+                blocked_by=tuple(
+                    r.target_id
+                    for r in graph.outgoing(sub.item_id, RelationType.BLOCKED_BY)
+                ),
+                supports=tuple(
+                    r.source_id
+                    for r in graph.incoming(sub.item_id, RelationType.SUPPORTS)
+                ),
+                worked_on=tuple(
+                    r.source_id
+                    for r in graph.incoming(sub.item_id, RelationType.EXECUTOR_WORKED_ON)
+                ),
                 lacks=tuple(
                     (r.target_id, r.source_note)
                     for r in graph.outgoing(sub.item_id, RelationType.KNOWLEDGE_LACK)
@@ -133,7 +151,25 @@ def digest(issue: IssueView, graph: IkeGraph) -> IssueDigest:
                 else f"team_owner:{sub.owner_node}",
             )
         )
-    return IssueDigest(issue, tuple(items))
+    similar = tuple(
+        sorted(
+            (
+                (r.target_id, r.confidence.value)
+                for r in graph.outgoing(issue.issue_id, RelationType.SIMILAR_ISSUE)
+            ),
+            key=lambda p: (-p[1], p[0]),
+        )
+    )
+    conflicts = tuple(
+        (r.source_id, r.target_id) for r in graph.of_type(RelationType.CONFLICTS)
+    )
+    return IssueDigest(
+        issue,
+        tuple(items),
+        similar_issues=similar,
+        conflicts=conflicts,
+        relation_counts=graph.counts(),
+    )
 
 
 def _join(
@@ -165,8 +201,30 @@ def facts_lines(d: IssueDigest, names: dict[str, tuple[str, str]]) -> list[str]:
             f"lead {_name(names, it.lead)} | collaborators {_join([_name(names, c) for c in it.collaborators])} | "
             f"knowledge {_join(it.knowledge)} | depends on {_join(it.depends_on)} | acceptance {it.acceptance}"
         )
+        if it.blocked_by:
+            lines.append(f"blocked by {it.item_id}: {_join(it.blocked_by)}")
+        if it.supports:
+            lines.append(f"supports {it.item_id}: {_join(it.supports)}")
+        if it.worked_on:
+            lines.append(
+                f"worked on {it.item_id}: {_join([_name(names, e) for e in it.worked_on])}"
+            )
         if it.suggested:
             lines.append(f"suggested knowledge {it.item_id}: {_join(it.suggested)}")
+    if d.similar_issues:
+        lines.append(
+            "similar issues: "
+            + _join([f"{peer} ({score:.4f})" for peer, score in d.similar_issues])
+        )
+    if d.conflicts:
+        lines.append(
+            "conflicts: " + _join([f"{a}|{b}" for a, b in d.conflicts])
+        )
+    if d.relation_counts:
+        lines.append(
+            "relation counts: "
+            + _join([f"{k}={v}" for k, v in d.relation_counts.items() if v])
+        )
     for item_id, target, note in d.lacks:
         lines.append(f"knowledge lack {item_id}: {target} ({note})")
     return lines

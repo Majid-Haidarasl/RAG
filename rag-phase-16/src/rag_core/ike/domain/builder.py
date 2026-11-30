@@ -2,19 +2,24 @@
 
 Relations created (all checked against ``RELATION_RULES``):
 
-=================  ==========================  =====================================================
-type               source → target             when
-=================  ==========================  =====================================================
-part_of            sub-issue → issue           every sub-issue
-depends_on         sub-issue → sibling         every registry dependency
-relates_to         issue → document            documents the issue cites (not its own file id)
-relates_to         sub-issue → document        cited (1.0) or retrieved in scope but not cited
-can_handle         executor → sub-issue        every recommended executor (confidence = match score)
-evidence_for       document → executor         the executor holds a document the item cites
-knowledge_lack     sub-issue → document        cited document no recommended executor holds
-knowledge_lack     sub-issue → document        cited document outside the owner node's scope
-knowledge_lack     sub-issue → gap:…           no lead executor / no in-scope evidence
-=================  ==========================  =====================================================
+===================  ==========================  =====================================================
+type                 source → target             when
+===================  ==========================  =====================================================
+part_of              sub-issue → issue           every sub-issue
+depends_on           sub-issue → sibling         every registry dependency
+blocked_by           sub-issue → sibling         status blocked and depends_on non-empty
+relates_to           issue → document            documents the issue cites (not its own file id)
+relates_to           sub-issue → document        cited (1.0) or retrieved in scope but not cited
+supports             document → issue/sub-issue  cited evidence (and comparison covered)
+can_handle           executor → sub-issue        every recommended executor (confidence = match score)
+executor_worked_on   executor → sub-issue        resolved registry named executors
+evidence_for         document → executor         the executor holds a document the item cites
+knowledge_lack       sub-issue → document        cited document no recommended executor holds
+knowledge_lack       sub-issue → document        cited document outside the owner node's scope
+knowledge_lack       sub-issue → gap:…           no lead executor / no in-scope evidence
+similar_issue        issue → issue               similar_pairs at/above threshold; related/duplicate
+conflicts            knowledge → knowledge       curated conflict_pairs
+===================  ==========================  =====================================================
 
 A cited document held only by executors of a sub-issue this one depends on
 is still a lack, but with lower confidence and the note "covered through
@@ -22,6 +27,8 @@ dependency".
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 from rag_core.ike.domain.comparison import IssueKnowledgeComparison
 from rag_core.ike.domain.model import (
@@ -40,6 +47,14 @@ NOTE_CITED = "cited by the issue registry"
 NOTE_LACK_UNHELD = "no recommended executor holds this knowledge"
 NOTE_LACK_DEPENDENCY = "covered through dependency on {dep}"
 NOTE_LACK_SCOPE = "cited but outside the owner node's retrieval scope"
+NOTE_SUPPORTS = "cited evidence"
+NOTE_BLOCKED = "blocked awaiting dependency"
+NOTE_WORKED_ON = "named in issue registry"
+NOTE_RELATED = "registry related_issues"
+NOTE_DUPLICATE = "registry duplicate_of"
+NOTE_SIMILAR = "issue similarity score {score:.4f}"
+
+DEFAULT_SIMILAR_ISSUE_MIN_SCORE = 0.25
 
 
 def suggestion_confidence(rank: int) -> float:
@@ -65,6 +80,10 @@ class IkeGraphBuilder:
         issue: IssueView,
         referrals: dict[str, list[ReferralView]],
         comparisons: dict[str, IssueKnowledgeComparison] | None = None,
+        *,
+        similar_pairs: Sequence[tuple[str, float]] | None = None,
+        similar_issue_min_score: float = DEFAULT_SIMILAR_ISSUE_MIN_SCORE,
+        conflict_pairs: Sequence[tuple[str, str, str]] | None = None,
     ) -> IkeGraph:
         comparisons = comparisons or {}
         graph = IkeGraph(NodeIdentifier(issue.owner_node))
@@ -72,6 +91,9 @@ class IkeGraphBuilder:
             if doc != issue.issue_id:
                 graph.add_if_absent(
                     _rel(issue.issue_id, doc, RelationType.RELATES_TO, 1.0, NOTE_CITED)
+                )
+                graph.add_if_absent(
+                    _rel(doc, issue.issue_id, RelationType.SUPPORTS, 1.0, NOTE_SUPPORTS)
                 )
         for sub in issue.sub_items:
             graph.add_checked(
@@ -95,12 +117,84 @@ class IkeGraphBuilder:
                         "registry dependency",
                     )
                 )
+                if sub.status == "blocked":
+                    graph.add_if_absent(
+                        _rel(
+                            sub.item_id,
+                            target,
+                            RelationType.BLOCKED_BY,
+                            1.0,
+                            NOTE_BLOCKED,
+                        )
+                    )
+        self._similar(graph, issue, similar_pairs, similar_issue_min_score)
+        for source, target, note in conflict_pairs or ():
+            graph.add_if_absent(
+                _rel(source, target, RelationType.CONFLICTS, 1.0, note)
+            )
         for sub in issue.sub_items:
             self._knowledge(graph, sub, comparisons.get(sub.item_id))
+            self._supports(graph, sub, comparisons.get(sub.item_id))
             self._executors(graph, sub, referrals.get(sub.item_id, []))
+            self._worked_on(graph, sub)
         for sub in issue.sub_items:
             self._lacks(graph, issue, sub, referrals, comparisons.get(sub.item_id))
         return graph
+
+    def _similar(
+        self,
+        graph: IkeGraph,
+        issue: IssueView,
+        similar_pairs: Sequence[tuple[str, float]] | None,
+        min_score: float,
+    ) -> None:
+        scored: dict[str, tuple[float, str]] = {}
+
+        def _offer(peer: str, score: float, note: str) -> None:
+            if not peer or peer == issue.issue_id or score < min_score:
+                return
+            prev = scored.get(peer)
+            if prev is None or score > prev[0]:
+                scored[peer] = (score, note)
+
+        for peer in issue.related_issues:
+            _offer(peer, 1.0, NOTE_RELATED)
+        if issue.duplicate_of:
+            _offer(issue.duplicate_of, 1.0, NOTE_DUPLICATE)
+        for peer, score in similar_pairs or ():
+            _offer(peer, float(score), NOTE_SIMILAR.format(score=float(score)))
+        for peer, (score, note) in scored.items():
+            graph.add_if_absent(
+                _rel(issue.issue_id, peer, RelationType.SIMILAR_ISSUE, score, note)
+            )
+
+    def _supports(
+        self,
+        graph: IkeGraph,
+        sub: SubItemView,
+        comparison: IssueKnowledgeComparison | None,
+    ) -> None:
+        docs = list(dict.fromkeys(sub.related_documents))
+        if comparison is not None:
+            for doc in comparison.covered:
+                if doc not in docs:
+                    docs.append(doc)
+        for doc in docs:
+            graph.add_if_absent(
+                _rel(doc, sub.item_id, RelationType.SUPPORTS, 1.0, NOTE_SUPPORTS)
+            )
+
+    def _worked_on(self, graph: IkeGraph, sub: SubItemView) -> None:
+        for executor_id in dict.fromkeys(sub.executor_ids):
+            graph.add_if_absent(
+                _rel(
+                    executor_id,
+                    sub.item_id,
+                    RelationType.EXECUTOR_WORKED_ON,
+                    1.0,
+                    NOTE_WORKED_ON,
+                )
+            )
 
     def _knowledge(
         self,

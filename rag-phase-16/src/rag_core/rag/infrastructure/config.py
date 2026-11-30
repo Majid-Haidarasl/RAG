@@ -98,6 +98,11 @@ class IngestionSettings:
 
 
 @dataclass(frozen=True)
+class IkeSettings:
+    similar_issue_min_score: float = 0.25
+
+
+@dataclass(frozen=True)
 class RagSettings:
     config_version: str = "0.8.0"
     ollama: OllamaSettings = field(default_factory=OllamaSettings)
@@ -109,6 +114,7 @@ class RagSettings:
     knowledge: KnowledgeSettings = field(default_factory=KnowledgeSettings)
     index: IndexSettings = field(default_factory=IndexSettings)
     ingestion: IngestionSettings = field(default_factory=IngestionSettings)
+    ike: IkeSettings = field(default_factory=IkeSettings)
 
 
 def _build(cls: type, data: dict[str, Any] | None, section: str) -> Any:
@@ -161,6 +167,7 @@ def settings_from_dict(data: dict[str, Any]) -> RagSettings:
         "context": ContextSettings,
         "qa": QaSettings,
         "index": IndexSettings,
+        "ike": IkeSettings,
     }
     unknown = sorted(
         set(data) - set(sections) - {"config_version", "ingestion", "knowledge"}

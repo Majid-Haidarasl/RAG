@@ -61,7 +61,12 @@ def test_no_live_passes_and_reports(tmp_path: Path) -> None:
         and data["executors"]["capacity_unpublished"] == 3
     )
     assert data["matching"]["roles"]["lead_candidate"] == 5
-    assert data["ike"]["registry_graph"]["relations"] == 51
+    assert data["ike"]["registry_graph"]["relations"] == 89
+    assert data["ike"]["registry_graph"]["counts"]["blocked_by"] == 2
+    assert data["ike"]["registry_graph"]["counts"]["executor_worked_on"] == 9
+    assert data["ike"]["registry_graph"]["counts"]["supports"] == 23
+    assert data["ike"]["registry_graph"]["counts"]["similar_issue"] == 4
+    assert data["ike"]["registry_graph"]["counts"]["conflicts"] == 0
     assert "referral_policy:" in proc.stdout and "(MISMATCH)" not in proc.stdout
     assert data["ike"]["template_summaries"]["fa"]["check"]["grounded"] is True
 
