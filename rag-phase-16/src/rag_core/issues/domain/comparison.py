@@ -25,6 +25,11 @@ Labels (documented thresholds, see docs/phase-07/issue-model.md):
 Records closed as duplicates are folded into their canonical issue: the
 canonical candidate keeps the better of the two scores and notes ``via``.
 
+Spec 12.4 references: ``compare_references`` scores the issue the same way
+against non-issue knowledge (prior answers, projects, challenges; any
+``IssueProfile`` with another ``kind``). Only issues can be duplicates, so a
+reference is ``related`` (score ≥ ``related_score``) or ``new``.
+
 MinHash signatures (Phase 5 ``MinHasher``) are used as a cheap prefilter
 when the registry is large (``prefilter_min_candidates``); exact Jaccard
 always decides the score, so results are identical with or without it.
@@ -86,6 +91,10 @@ def content_tokens(text: str) -> frozenset[str]:
     return frozenset(out)
 
 
+ISSUE_KINDS = frozenset({"issue", "sub_issue"})
+REFERENCE_KINDS = ("answer", "project", "challenge")
+
+
 class MatchLabel(StrEnum):
     DUPLICATE = "duplicate"
     RELATED = "related"
@@ -133,6 +142,36 @@ class IssueProfile:
             contract=str(issue.contract_ref) if issue.contract_ref else None,
             status=issue.status.value,
             title=issue.title,
+        )
+
+    @classmethod
+    def of_reference(
+        cls,
+        key: str,
+        kind: str,
+        texts: tuple[str, ...],
+        *,
+        nodes: tuple[str, ...] | frozenset[str] = (),
+        documents: tuple[str, ...] | frozenset[str] = (),
+        contract: str | None = None,
+        status: str = "",
+        title: str = "",
+    ) -> IssueProfile:
+        """A non-issue knowledge reference (answer, project, challenge) for spec 12.4."""
+        if kind in ISSUE_KINDS:
+            raise InvariantError("use of_issue / of_subissue for issues")
+        clean = tuple(t for t in texts if t and t.strip())
+        return cls(
+            key=key,
+            kind=kind,
+            text=" ".join(clean),
+            texts=clean,
+            nodes=frozenset(nodes),
+            documents=frozenset(documents),
+            category=None,
+            contract=contract or None,
+            status=status,
+            title=title,
         )
 
     @classmethod
@@ -406,6 +445,41 @@ class IssueComparator:
                 )
         candidates = list(by_key.values())
         candidates.sort(key=lambda c: (-c.score, c.kind != "issue", c.key))
+        top = tuple(candidates[: self.config.top_k])
+        label = top[0].label if top else MatchLabel.NEW
+        return ComparisonResult(q.key, label, top)
+
+    def compare_references(
+        self, query: Issue | IssueProfile, references: list[IssueProfile]
+    ) -> ComparisonResult:
+        """Spec 12.4: related prior answers, projects and challenges for one issue."""
+        q = query if isinstance(query, IssueProfile) else IssueProfile.of_issue(query)
+        pool = [p for p in references if p.kind not in ISSUE_KINDS and p.key != q.key]
+        semantic: dict[str, float] = {}
+        if self.embedder is not None and pool:
+            vectors = self.embedder.embed([q.text] + [p.text for p in pool])
+            semantic = {
+                p.key: _cosine(vectors[0], v) for p, v in zip(pool, vectors[1:])
+            }
+        candidates: list[Candidate] = []
+        for p in pool:
+            b = self.score(q, p, semantic.get(p.key) if semantic else None)
+            label = self.label(b)
+            if label is MatchLabel.DUPLICATE:
+                label = MatchLabel.RELATED  # only issues can be duplicates
+            candidates.append(
+                Candidate(
+                    key=p.key,
+                    kind=p.kind,
+                    title=p.title,
+                    status=p.status,
+                    label=label,
+                    breakdown=b,
+                    shared_nodes=tuple(sorted(q.nodes & p.nodes)),
+                    shared_documents=tuple(sorted(q.documents & p.documents)),
+                )
+            )
+        candidates.sort(key=lambda c: (-c.score, c.kind, c.key))
         top = tuple(candidates[: self.config.top_k])
         label = top[0].label if top else MatchLabel.NEW
         return ComparisonResult(q.key, label, top)

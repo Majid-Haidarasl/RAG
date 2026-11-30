@@ -5,6 +5,10 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Issue comparison also covers prior promoted answers, projects and
+  challenges / unsolved issues (spec 12.4): `IssueComparator.compare_references`,
+  `IssueProfile.of_reference`, the `issues/infrastructure/references_acl.py`
+  ACL, and `IntakeOutcome.references` when `IssueService` gets `references=`.
 - Duplicate detection reports same (exact or near) content recorded with
   different metadata (`MetadataDuplicate`: document id, version, owner node,
   type, titles, status, date, confidentiality) when `compare_metadata` is on;

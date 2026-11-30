@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -9,6 +10,7 @@ from rag_core.issues.domain.comparison import (
     ComparisonConfig,
     ComparisonResult,
     IssueComparator,
+    IssueProfile,
     MatchLabel,
 )
 from rag_core.issues.domain.decomposition import RuleBasedDecomposer, SubIssueDraft
@@ -58,6 +60,7 @@ class IntakeOutcome:
     comparison: ComparisonResult
     registered: bool
     position: RelativePosition
+    references: ComparisonResult | None = None  # spec 12.4 answers / projects / challenges
 
 
 class IssueService:
@@ -67,7 +70,9 @@ class IssueService:
         directory: OrgDirectory,
         comparator: IssueComparator | None = None,
         decomposer: IssueDecomposer | None = None,
+        references: Sequence[IssueProfile] = (),
     ) -> None:
+        self.references = list(references)
         self.repo = repository
         self.directory = directory
         self.comparator = comparator or IssueComparator()
@@ -93,6 +98,10 @@ class IssueService:
 
     def compare(self, issue: Issue) -> ComparisonResult:
         return self.comparator.compare(issue, self.repo.all())
+
+    def compare_references(self, issue: Issue) -> ComparisonResult:
+        """Related prior answers, projects and challenges (spec 12.4)."""
+        return self.comparator.compare_references(issue, self.references)
 
     def intake(
         self, issue: Issue, *, register_duplicates: bool = False
@@ -128,7 +137,11 @@ class IssueService:
                 )
             )
         return IntakeOutcome(
-            issue, result, registered, issue.relative_position(self.directory)
+            issue,
+            result,
+            registered,
+            issue.relative_position(self.directory),
+            self.compare_references(issue) if self.references else None,
         )
 
     def plan_subissues(self, issue: Issue) -> list[SubIssueDraft]:
