@@ -173,6 +173,13 @@ Results on the samples (`data/issues/new-issue-samples.json`), from the referenc
 
 The thresholds were calibrated on this small seed set. Revisit them when real issues arrive.
 
+7. **Other knowledge (spec 12.4).** `IssueComparator.compare_references(issue, references)` scores an issue with the same formula against non-issue `IssueProfile`s (`IssueProfile.of_reference`, kinds `answer`, `project`, `challenge`). Only issues can be duplicates, so a reference is `related` (score ≥ `related_score`) or `new`. The ACL `issues/infrastructure/references_acl.py` builds them:
+   * **projects** from the project registry (`data/projects/`): names, customer, owner and participating nodes, evidence documents, contract;
+   * **challenges** from track records of kind `challenge` and `unsolved_issue`: titles and statements in both languages, nodes, evidence;
+   * **prior answers** from promoted `AR-ANS-*` knowledge items: chunk text of every version, owning node, document ids cited in the text.
+
+   `IssueService(..., references=reference_profiles(registry, items))` adds them to intake: `IntakeOutcome.references` holds the ranked related references (it is `None` when no references are wired). They do not change the duplicate/related decision for the issue registry. Related documents are compared through shared document ids, and RFPs are not issue-shaped in the domain yet, so they are not a reference kind.
+
 ## 6. Decomposition rules
 
 `RuleBasedDecomposer` matches cause-path rules against the normalized title and description (both languages).
