@@ -5,6 +5,10 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Duplicate detection reports same (exact or near) content recorded with
+  different metadata (`MetadataDuplicate`: document id, version, owner node,
+  type, titles, status, date, confidentiality) when `compare_metadata` is on;
+  the document-level corpus dedup run turns it on.
 - Judge results carry a spec 16.2 `report` (score, accept/reject, explanation,
   missing information, unsupported claims, too much / too little detail,
   revision suggestions, follow-up actions) and `needs_human_review` when not

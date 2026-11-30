@@ -13,6 +13,11 @@ Rules (see docs/phase-05/versioning-and-dedup.md):
 * Overlap / containment: one side's shingles are ≥ ``containment_threshold``
   contained in the other, but the pair is not exact/near. Candidates come
   from an inverted shingle index that ignores boilerplate shingles.
+* Same content, different metadata (spec 7.7): with ``compare_metadata`` on,
+  every exact or near pair whose records disagree on the document id, the
+  version or any shared metadata field (owner node, class, confidentiality,
+  titles, …) is reported in ``metadata_duplicates`` with the differing fields.
+  The file format is not metadata of the knowledge item (renditions differ).
 """
 
 from __future__ import annotations
@@ -45,6 +50,77 @@ class TextRecord:
     text: str
     version: str = ""
     file_format: str = ""
+    metadata: tuple[tuple[str, str], ...] = ()
+
+    def meta(self) -> dict[str, str]:
+        return dict(self.metadata)
+
+
+DEDUP_METADATA_FIELDS = (
+    "owning_node",
+    "doc_type",
+    "title_fa",
+    "title_en",
+    "version_status",
+    "date_gregorian",
+    "confidentiality",
+)
+
+
+def metadata_items(
+    values: dict[str, object], fields: tuple[str, ...]
+) -> tuple[tuple[str, str], ...]:
+    """Selected metadata fields as a hashable tuple (``None`` / empty skipped)."""
+    out: list[tuple[str, str]] = []
+    for key in fields:
+        value = values.get(key)
+        if value is None or str(value).strip() == "":
+            continue
+        out.append((key, str(value)))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class MetadataDuplicate:
+    """Same (exact or near) content recorded with different metadata."""
+
+    left: str
+    right: str
+    kind: str  # "exact" | "near"
+    left_doc: str
+    right_doc: str
+    differences: tuple[tuple[str, str, str], ...]  # (field, left value, right value)
+
+    @property
+    def fields(self) -> tuple[str, ...]:
+        return tuple(d[0] for d in self.differences)
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "left": self.left,
+            "right": self.right,
+            "kind": self.kind,
+            "left_doc": self.left_doc,
+            "right_doc": self.right_doc,
+            "differences": [
+                {"field": f, "left": a, "right": b} for f, a, b in self.differences
+            ],
+        }
+
+
+def metadata_differences(
+    a: TextRecord, b: TextRecord
+) -> tuple[tuple[str, str, str], ...]:
+    diffs: list[tuple[str, str, str]] = []
+    if a.document_id != b.document_id:
+        diffs.append(("document_id", a.document_id, b.document_id))
+    if a.version and b.version and a.version != b.version:
+        diffs.append(("version", a.version, b.version))
+    ma, mb = a.meta(), b.meta()
+    for key in sorted(set(ma) & set(mb)):
+        if ma[key] != mb[key]:
+            diffs.append((key, ma[key], mb[key]))
+    return tuple(diffs)
 
 
 @dataclass(frozen=True)
@@ -66,6 +142,7 @@ class DedupConfig:
     exhaustive: bool = (
         False  # compare all pairs exactly (small record sets, e.g. documents)
     )
+    compare_metadata: bool = False  # report same content with different metadata
 
 
 @dataclass
@@ -114,6 +191,7 @@ class DedupReport:
     exact_groups: list[ExactGroup] = field(default_factory=list)
     near_pairs: list[PairFinding] = field(default_factory=list)
     overlap_pairs: list[PairFinding] = field(default_factory=list)
+    metadata_duplicates: list[MetadataDuplicate] = field(default_factory=list)
     bilingual_pairs_excluded: int = 0
     bilingual_candidates_seen: int = 0
     bilingual_excluded_by_rule: dict[str, int] = field(default_factory=dict)
@@ -147,6 +225,8 @@ class DedupReport:
             "near_pair_count": len(self.near_pairs),
             "overlap_pairs": [p.to_dict() for p in self.overlap_pairs],
             "overlap_pair_count": len(self.overlap_pairs),
+            "metadata_duplicates": [m.to_dict() for m in self.metadata_duplicates],
+            "metadata_duplicate_count": len(self.metadata_duplicates),
             "bilingual_pairs_excluded": self.bilingual_pairs_excluded,
             "bilingual_excluded_by_rule": self.bilingual_excluded_by_rule,
             "bilingual_candidates_seen": self.bilingual_candidates_seen,
@@ -351,6 +431,19 @@ class DuplicateFinder:
                 )
         report.reference_near_pairs = reference_near
         report.timings_s["overlap_index"] = time.perf_counter() - t3
+        if cfg.compare_metadata:
+            pairs = [(a, b, "exact") for a, b in sorted(exact_pairs)] + [
+                (p.left, p.right, "near") for p in report.near_pairs
+            ]
+            for a_key, b_key, kind in pairs:
+                a, b = by_key[a_key], by_key[b_key]
+                diffs = metadata_differences(a, b)
+                if diffs:
+                    report.metadata_duplicates.append(
+                        MetadataDuplicate(
+                            a_key, b_key, kind, a.document_id, b.document_id, diffs
+                        )
+                    )
         report.bilingual_pairs_excluded = len(bilingual_excluded)
         report.bilingual_candidates_seen = len(bilingual_candidates)
         report.bilingual_excluded_by_rule = {
