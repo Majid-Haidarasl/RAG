@@ -34,13 +34,20 @@ from rag_core.qa.domain.model import (
 from rag_core.qa.domain.ports import ChatModelPort
 from rag_core.qa.domain.prompts import QaPromptSet
 from rag_core.rag.domain.context import ContextAssembler
+from rag_core.rag.domain.model import (
+    RetrievalQuery,
+    RetrievalSession,
+    RetrievedChunk,
+    similarity,
+)
 from rag_core.rag.domain.ports import EscalationRoute
 from rag_core.rag.domain.retriever import (
     HybridRetriever,
     OutOfScopeEvidence,
     RetrievalResult,
 )
-from rag_core.shared_kernel.identifiers import DocumentId
+from rag_core.shared_kernel.identifiers import DocumentId, NodeIdentifier
+from rag_core.shared_kernel.language import LanguageCode
 
 
 def related_document_ids(
@@ -113,6 +120,30 @@ def related_executor_ids(
                 out.append(rel.source_id)
                 if len(out) >= limit:
                     return out
+    return out
+
+
+def retrieved_chunks(result: RetrievalResult) -> list[RetrievedChunk]:
+    """In-scope hits (allowed) and out-of-scope probe evidence (not allowed)."""
+    vectors = [h.vector_score for h in result.hits if h.vector_score is not None]
+    best_lex = result.best_lexical
+    out: list[RetrievedChunk] = []
+    for h in result.hits:
+        score = (
+            similarity(h.vector_score)
+            if vectors
+            else similarity(h.lexical_score, best_lex)
+        )
+        out.append(
+            RetrievedChunk(h.key, h.record.document_id, score, h.record.text, True)
+        )
+    for e in result.out_of_scope:
+        score = (
+            similarity(e.vector_score)
+            if e.vector_score is not None
+            else similarity(e.lexical_score, best_lex)
+        )
+        out.append(RetrievedChunk("", e.document_id, score, "", False))
     return out
 
 
@@ -200,6 +231,15 @@ class NodeScopedQaService:
             request.question, request.node, request.filters, top_k=request.top_k
         )
         timings = {"retrieval": result.timings_s.get("total", 0.0)}
+        session = RetrievalSession(
+            RetrievalQuery(
+                request.question,
+                NodeIdentifier(request.node),
+                LanguageCode(lang),
+                request.top_k or max(1, len(result.hits)),
+            )
+        )
+        session.record_hits(retrieved_chunks(result))
         answer = QaAnswer(
             request.question,
             request.node,
@@ -211,6 +251,7 @@ class NodeScopedQaService:
             prompt_version=self.prompts.version,
             model=self.model_name,
             timings_s=timings,
+            session=session,
         )
         if result.best_vector is not None:
             answer.confidence = float(result.best_vector)
@@ -221,6 +262,7 @@ class NodeScopedQaService:
         outside = self.strong_outside(result)
         if not has_evidence:
             self._refuse(answer, outside, inside)
+            session.abstain(answer.status.value)
             timings["total"] = time.perf_counter() - t0
             return answer
 
@@ -250,6 +292,7 @@ class NodeScopedQaService:
                 answer.text = self.prompts.message(
                     "insufficient", lang, node=request.node
                 )
+            session.abstain(answer.status.value)
             timings["total"] = time.perf_counter() - t0
             return answer
 
@@ -263,6 +306,12 @@ class NodeScopedQaService:
             source_document_ids=[DocumentId(b.hit.record.document_id) for b in cited],
             context_texts=[b.hit.record.text for b in context.blocks],
         )
+        # Same rule as ``QaAnswer.to_rag_answer``: only a verified, cited answer is grounded.
+        citations = answer.knowledge_citations() if answer.grounded else []
+        if citations:
+            session.ground(answer.text, citations)
+        else:
+            session.abstain("UNVERIFIED")
         timings["total"] = time.perf_counter() - t0
         return answer
 

@@ -129,6 +129,7 @@ class RuleBasedJudge:
             notes=tuple(notes),
             parse_mode="rules",
             seconds=time.perf_counter() - t0,
+            evaluation=JudgeResult.evaluation_for(self.rubric.judge_rubric, outcome),
         )
 
     # -- shared signals -------------------------------------------------------------

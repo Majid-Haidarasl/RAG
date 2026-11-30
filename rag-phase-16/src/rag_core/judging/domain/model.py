@@ -84,6 +84,37 @@ class JudgeEvaluation:
             )
         return evaluation
 
+    @classmethod
+    def from_outcome(
+        cls,
+        rubric: JudgeRubric,
+        raw_output: str,
+        total: int,
+        out_of: int,
+        *,
+        accepted: bool,
+        reasons: tuple[str, ...] = (),
+    ) -> JudgeEvaluation:
+        """Live judge path: the policy already decided (total *and* per-criterion
+        minimums), so the verdict follows that decision, not the total alone."""
+        score = JudgeScore(total, out_of)
+        verdict = Verdict.PASS if accepted else Verdict.FAIL
+        evaluation = cls(
+            rubric=rubric, raw_output=raw_output, score=score, verdict=verdict
+        )
+        if verdict is Verdict.FAIL:
+            evaluation.events.append(
+                DomainEvent(
+                    "JudgeScoreBelowThreshold",
+                    {
+                        "score": score.value,
+                        "minimum": rubric.threshold.minimum,
+                        "reasons": list(reasons),
+                    },
+                )
+            )
+        return evaluation
+
 
 def parse_judge_output(raw: str) -> JudgeScore:
     text = raw.strip()

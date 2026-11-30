@@ -63,6 +63,19 @@ class Answer:
             raise InvariantError("a grounded answer must carry at least one citation")
 
 
+def similarity(value: float | None, best: float | None = None) -> SimilarityScore:
+    """Map a retriever score onto ``SimilarityScore``.
+
+    Cosine scores are clamped to [0, 1]; unbounded scores (BM25, fused RRF) are
+    divided by the best score of the same result (``best``), so the top hit is 1.0.
+    """
+    if value is None:
+        return SimilarityScore(0.0)
+    if best is not None and best > 0:
+        value = value / best
+    return SimilarityScore(min(1.0, max(0.0, float(value))))
+
+
 @dataclass
 class RetrievalSession:
     """Short-lived aggregate for one node-scoped question (UC-04)."""

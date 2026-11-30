@@ -110,6 +110,9 @@ class LlmJudge:
             notes=last.issues,
             parse_mode=last.mode,
             warnings=last.warnings,
+            evaluation=JudgeResult.evaluation_for(
+                self.rubric.judge_rubric, outcome, raw[:RAW_LIMIT]
+            ),
             **extra,
         )
 
