@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from rag_core.knowledge.domain.embedding_dedup import DEFAULT_SYSTEM, EmbeddingNearDedup
+from rag_core.knowledge.domain.embedding_dedup import EmbeddingNearDedup
+from rag_core.knowledge.infrastructure.prompt_yaml import load_embedding_dedup_prompt
 from rag_core.rag.infrastructure.config import (
     EmbeddingDedupSettings,
     KnowledgeSettings,
@@ -58,9 +59,12 @@ def test_resolve_embedding_dedup_enabled_and_available() -> None:
     wiring = resolve_embedding_near_dedup(
         _settings(enabled=True), REPO, client=_ReachableClient()
     )
+    prompt = load_embedding_dedup_prompt(
+        REPO / "config" / "prompts" / "knowledge", "knowledge.embedding_dedup"
+    )
     assert wiring.enabled is True
     assert isinstance(wiring.service, EmbeddingNearDedup)
-    assert wiring.service.system == DEFAULT_SYSTEM
+    assert wiring.service.system == prompt.system
     assert wiring.prompt_id == "knowledge.embedding_dedup"
     assert wiring.prompt_version == "1.0.0"
 
@@ -69,12 +73,12 @@ def test_resolve_embedding_dedup_prompt_loaded_from_yaml() -> None:
     wiring = resolve_embedding_near_dedup(
         _settings(enabled=True), REPO, client=_ReachableClient()
     )
-    yaml_text = (
-        REPO / "config" / "prompts" / "knowledge" / "embedding_dedup.yaml"
-    ).read_text(encoding="utf-8")
-    assert DEFAULT_SYSTEM in yaml_text or 'verdict' in yaml_text
+    prompt = load_embedding_dedup_prompt(
+        REPO / "config" / "prompts" / "knowledge", "knowledge.embedding_dedup"
+    )
+    assert "verdict" in prompt.system
     assert wiring.service is not None
-    assert wiring.service.system == DEFAULT_SYSTEM
+    assert wiring.service.system == prompt.system
 
 
 def test_resolve_embedding_dedup_ollama_unreachable_warns_once(

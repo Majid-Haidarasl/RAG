@@ -23,12 +23,12 @@ from rag_core.shared_kernel.errors import InvariantError
 
 _FENCE_RE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
+# Domain-safe fallback for unit tests that build EmbeddingNearDedup without
+# loading YAML. Production wiring loads
+# config/prompts/knowledge/embedding_dedup.yaml (single source of truth).
 DEFAULT_SYSTEM = (
-    "You decide whether two knowledge texts are near-duplicates of the same content. "
-    "Reply with one JSON object only: {\"verdict\": \"same\"} or {\"verdict\": \"different\"}."
+    'Reply with one JSON object only: {"verdict": "same"} or {"verdict": "different"}.'
 )
-# Back-compat alias for callers/tests that still import SYSTEM.
-SYSTEM = DEFAULT_SYSTEM
 
 
 @dataclass(frozen=True)

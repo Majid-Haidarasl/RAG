@@ -98,12 +98,15 @@ def test_config_rejects_bad_thresholds() -> None:
         EmbeddingDedupConfig(same_threshold=0.5, borderline_low=0.8)
 
 
-def test_prompt_loaded_from_yaml_matches_default() -> None:
+def test_prompt_loaded_from_yaml_is_authoritative() -> None:
     prompt = load_embedding_dedup_prompt(
         REPO / "config" / "prompts" / "knowledge", "knowledge.embedding_dedup"
     )
-    assert prompt.system == DEFAULT_SYSTEM
     assert prompt.prompt_id == "knowledge.embedding_dedup"
+    assert "verdict" in prompt.system
+    assert '"same"' in prompt.system and '"different"' in prompt.system
+    # YAML is the production source; DEFAULT_SYSTEM is only a domain test fallback.
+    assert prompt.system != DEFAULT_SYSTEM
 
 
 def test_compare_cached_embeds_each_doc_once() -> None:
