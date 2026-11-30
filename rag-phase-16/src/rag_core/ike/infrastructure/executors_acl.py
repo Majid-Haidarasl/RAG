@@ -5,9 +5,13 @@ The only module of the IKE context that imports ``executors``.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from rag_core.executors.domain.matching import ReferralPlan
 from rag_core.executors.domain.model import Executor
+from rag_core.executors.infrastructure.memory import InMemoryExecutorRepository
 from rag_core.ike.domain.views import ReferralView
+from rag_core.shared_kernel.errors import NotFoundError
 
 
 def referral_views(
@@ -45,3 +49,26 @@ def referrals_by_item(
 
 def executor_names(executors: list[Executor]) -> dict[str, tuple[str, str]]:
     return {str(e.identifier): (e.display_name, e.name_fa) for e in executors}
+
+
+def resolve_executor_ids(
+    names: Sequence[str], executors: list[Executor]
+) -> tuple[str, ...]:
+    """Map registry display names to ``EX-…`` ids; unknown names are dropped."""
+    repo = InMemoryExecutorRepository(executors)
+    out: list[str] = []
+    for name in names:
+        try:
+            out.append(str(repo.by_name(name).identifier))
+        except NotFoundError:
+            continue
+    return tuple(dict.fromkeys(out))
+
+
+def executor_ids_by_item(
+    named_by_item: dict[str, Sequence[str]], executors: list[Executor]
+) -> dict[str, tuple[str, ...]]:
+    return {
+        item_id: resolve_executor_ids(names, executors)
+        for item_id, names in named_by_item.items()
+    }

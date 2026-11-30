@@ -5,11 +5,15 @@ The only module of the IKE context that imports ``issues``.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+
 from rag_core.ike.domain.views import IssueView, SubItemView
 from rag_core.issues.domain.model import Issue, SubIssue
 
 
-def sub_item_view(sub: SubIssue) -> SubItemView:
+def sub_item_view(
+    sub: SubIssue, executor_ids: Sequence[str] | None = None
+) -> SubItemView:
     return SubItemView(
         item_id=str(sub.identifier),
         code=sub.code,
@@ -23,6 +27,7 @@ def sub_item_view(sub: SubIssue) -> SubItemView:
         depends_on=tuple(sub.depends_on),
         acceptance_output=sub.acceptance_output,
         reserved_decision=sub.reserved_decision,
+        executor_ids=tuple(executor_ids or ()),
     )
 
 
@@ -33,7 +38,11 @@ def recorded_progress(issue: Issue) -> int:
     return int(issue.progress())
 
 
-def issue_view(issue: Issue) -> IssueView:
+def issue_view(
+    issue: Issue,
+    executor_ids_by_item: Mapping[str, Sequence[str]] | None = None,
+) -> IssueView:
+    by_item = executor_ids_by_item or {}
     return IssueView(
         issue_id=str(issue.identifier),
         title=issue.title,
@@ -45,7 +54,10 @@ def issue_view(issue: Issue) -> IssueView:
         contract_ref=str(issue.contract_ref) if issue.contract_ref else "",
         related_documents=tuple(str(d) for d in issue.related_documents),
         reserved_decision=issue.is_reserved_decision,
+        related_issues=tuple(str(r) for r in issue.related_issues),
+        duplicate_of=str(issue.duplicate_of) if issue.duplicate_of else None,
         sub_items=tuple(
-            sub_item_view(s) for s in sorted(issue.subissues, key=lambda s: s.position)
+            sub_item_view(s, by_item.get(str(s.identifier)))
+            for s in sorted(issue.subissues, key=lambda s: s.position)
         ),
     )

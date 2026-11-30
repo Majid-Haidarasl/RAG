@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from rag_core.ike.domain.builder import IkeGraphBuilder
+from rag_core.ike.domain.builder import DEFAULT_SIMILAR_ISSUE_MIN_SCORE, IkeGraphBuilder
 from rag_core.ike.domain.comparison import IssueKnowledgeComparison, compare_knowledge
 from rag_core.ike.domain.model import IkeGraph
 from rag_core.ike.domain.ports import (
@@ -39,12 +40,14 @@ class IkeService:
         top_k: int = DEFAULT_TOP_K,
         min_lexical: float = 3.0,
         min_vector: float = 0.45,
+        similar_issue_min_score: float = DEFAULT_SIMILAR_ISSUE_MIN_SCORE,
         builder: IkeGraphBuilder | None = None,
     ) -> None:
         self.search = search
         self.top_k = top_k
         self.min_lexical = min_lexical
         self.min_vector = min_vector
+        self.similar_issue_min_score = similar_issue_min_score
         self.builder = builder or IkeGraphBuilder()
 
     def compare(self, issue: IssueView) -> dict[str, IssueKnowledgeComparison]:
@@ -67,8 +70,18 @@ class IkeService:
         issue: IssueView,
         referrals: dict[str, list[ReferralView]],
         comparisons: dict[str, IssueKnowledgeComparison] | None = None,
+        *,
+        similar_pairs: Sequence[tuple[str, float]] | None = None,
+        conflict_pairs: Sequence[tuple[str, str, str]] | None = None,
     ) -> IkeGraph:
-        graph = self.builder.build(issue, referrals, comparisons)
+        graph = self.builder.build(
+            issue,
+            referrals,
+            comparisons,
+            similar_pairs=similar_pairs,
+            similar_issue_min_score=self.similar_issue_min_score,
+            conflict_pairs=conflict_pairs,
+        )
         problems = graph.validate()
         if problems:
             raise InvariantError("IKE graph is invalid: " + "; ".join(problems[:5]))

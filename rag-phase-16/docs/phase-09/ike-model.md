@@ -96,11 +96,11 @@ Endpoint kinds by id: issue `AR-ISS-NNN`, sub-issue `AR-ISS-NNN/CODE`, executor 
 | `can_handle` | executor | issue, sub-issue | referral plan (score as confidence, note "lead"/"collaborator") |
 | `evidence_for` | knowledge | executor | cited documents the executor holds |
 | `knowledge_lack` | issue, sub-issue | knowledge, issue, topic | see below |
-| `similar_issue` | issue, sub-issue | issue, sub-issue | probable duplicate / related issue |
-| `blocked_by` | issue, sub-issue | issue, sub-issue | hard blocker (distinct from soft `depends_on`) |
-| `executor_worked_on` | executor | issue, sub-issue | prior work history |
-| `supports` | knowledge | issue, sub-issue | knowledge that backs an answer path |
-| `conflicts` | knowledge | knowledge, issue, sub-issue | contradicting sources or answers |
+| `similar_issue` | issue, sub-issue | issue, sub-issue | registry `related_issues` / `duplicate_of` (1.0) and `IssueComparator` peers at/above `ike.similar_issue_min_score` in `config/rag.yaml` |
+| `blocked_by` | issue, sub-issue | issue, sub-issue | sub-issue `status=blocked` with non-empty `depends_on` (hard blocker; soft `depends_on` still emitted) |
+| `executor_worked_on` | executor | issue, sub-issue | resolved registry named executors on the sub-issue |
+| `supports` | knowledge | issue, sub-issue | cited documents (and comparison `covered`) as evidence backing the item |
+| `conflicts` | knowledge | knowledge, issue, sub-issue | curated pairs in `data/ike/conflict-pairs.json` (unknown ids skipped with a warning; shipped file starts empty) |
 
 Knowledge lacks:
 
@@ -111,7 +111,7 @@ Knowledge lacks:
 
 `IkeGraph.validate()` reports duplicates, ill-typed relations, a sub-issue part of another issue, cross-issue dependencies and dependency cycles; `IkeService.build` refuses an invalid graph. `add` stays permissive for the Phase 3 tests; `add_checked` enforces the rules.
 
-Expected registry-only graph for AR-ISS-024: 51 relations — relates_to 23, part_of 4, depends_on 2, can_handle 9, evidence_for 11, knowledge_lack 2 (WIN → AR-HW-015 through the HW dependency, WEB → AR-RFP-025). This count was confirmed on the reference run. The offline and live graphs add suggestions and comparison lacks, so their counts depend on the retrieval result (see the reference run below).
+Expected registry-only graph for AR-ISS-024: 89 relations — relates_to 23, part_of 4, depends_on 2, blocked_by 2, can_handle 9, evidence_for 11, knowledge_lack 2, supports 23, executor_worked_on 9, similar_issue 4, conflicts 0 (empty curated pairs). Knowledge lacks: WIN → AR-HW-015 through the HW dependency, WEB → AR-RFP-025. The offline and live graphs add suggestions and comparison lacks, so their counts depend on the retrieval result (see the reference run below).
 
 ## 6. Summary generation
 
@@ -143,13 +143,13 @@ Test system: Ubuntu 24.04.5 LTS, Python 3.12.3; project at `~/Desktop/RAG`. Olla
 - Referral roles: 5 lead candidates, 4 collaborators, 0 cross-node candidates, 51 excluded. All five policy cases were excluded (Kian@WEB, Amin@WEB, Roozbeh@HW, Kamran@HW, Farzaneh@WIN).
 - Executor load: 9 of 15 executors received a referral. Flat issue matching: 6 issues, 4 with a lead.
 - Offline knowledge comparison (lexical): cited recall@8 = 0.875, covered 5/10, suggested 11, cited outside scope 4, with evidence 4/4.
-- Registry graph: 51 relations (relates_to 23, can_handle 9, evidence_for 11, knowledge_lack 2, depends_on 2, part_of 4).
-- Offline graph: 65 relations (relates_to 34, can_handle 9, evidence_for 11, knowledge_lack 5, depends_on 2, part_of 4).
+- Registry graph: 89 relations (relates_to 23, can_handle 9, evidence_for 11, knowledge_lack 2, depends_on 2, part_of 4, blocked_by 2, supports 23, executor_worked_on 9, similar_issue 4, conflicts 0).
+- Offline graph: adds suggestions and comparison lacks on top of the registry types (counts depend on retrieval).
 - Knowledge lacks: HW → AR-HW-013, HW → AR-HW-015, WIN → AR-HW-015, WEB → AR-RFP-025, LEG → AR-FIN-010.
 - Template summaries: Persian and English both grounded, coverage 4/4, 20 claims each.
 - Live step: `ok`. Index: 1219 active, 0 newly embedded, 1219 reused, dim 1024, build 0.135 s (Phase 8 index reused).
 - Live knowledge comparison (hybrid): cited recall@8 = 1.0, covered 6/10, suggested 9, with evidence 4/4, search average 0.0657 s.
-- Live graph: 63 relations (relates_to 32, can_handle 9, evidence_for 11, knowledge_lack 5, depends_on 2, part_of 4).
+- Live graph: same extension types as the registry graph plus hybrid suggestions/lacks (exact counts depend on retrieval).
 - Live Persian summary: grounded, 0 unsupported, coverage 4/4, 426 characters, generation 4.309 s, tokens 995+219.
 - Live English summary: grounded, 0 unsupported, coverage 4/4, 1001 characters, generation 5.828 s, tokens 861+312.
 - Live timings: total 12.4 s. All 11 checks ok.

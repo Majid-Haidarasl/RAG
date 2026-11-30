@@ -28,12 +28,19 @@ def test_digest_reads_the_graph_back() -> None:
     hw, win, web = d.items
     assert hw.lead == "EX-SAEED-AKBARI" and hw.knowledge == ("AR-HW-012", "AR-HW-015")
     assert win.depends_on == ("AR-ISS-050/HW",)
+    assert win.blocked_by == ("AR-ISS-050/HW",)
+    assert "AR-HW-012" in hw.supports
     assert (
         web.lead is None
         and web.collaborators == ("EX-YASAMAN-KARAMI",)
         and web.acceptance == "board"
     )
     assert len(d.lacks) == 4
+    assert d.relation_counts is not None
+    assert d.relation_counts["blocked_by"] == 1
+    assert d.relation_counts["supports"] == 8
+    assert d.similar_issues == ()
+    assert d.conflicts == ()
 
 
 def test_facts_lines() -> None:

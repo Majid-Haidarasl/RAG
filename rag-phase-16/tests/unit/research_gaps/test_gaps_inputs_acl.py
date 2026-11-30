@@ -218,6 +218,31 @@ def test_cf_fires_through_build_inputs_from_ike_conflicts() -> None:
     assert "CF:AR-HW-012|AR-HW-015" in {g.gap_id for g in report.gaps}
 
 
+def test_cf_fires_from_builder_emitted_conflicts() -> None:
+    """CONFLICTS from IkeGraphBuilder → conflict_views → CF gap (real wiring)."""
+    from rag_core.ike.domain.builder import IkeGraphBuilder
+    from tests.fixtures.ike.samples import sample_issue, sample_referrals
+
+    pset = load_project_settings(CONFIG)
+    reg = JsonProjectRegistry(PROJECTS_DIR).load()
+    graph = IkeGraphBuilder().build(
+        sample_issue(),
+        sample_referrals(),
+        conflict_pairs=[("AR-HW-012", "AR-HW-015", "contradicting RAM limits")],
+    )
+    assert any(r.relation_type is RelationType.CONFLICTS for r in graph.relations)
+    report = GapService(GapRuleBook(pset.gap_rules)).detect(
+        build_inputs(
+            reg,
+            seed_issues(),
+            as_of=AS_OF,
+            thresholds=pset.gap_thresholds,
+            conflicts=conflict_views(graph),
+        )
+    )
+    assert "CF:AR-HW-012|AR-HW-015" in {g.gap_id for g in report.gaps}
+
+
 def test_jt_fires_through_build_inputs_below_rubric_accept_total() -> None:
     pset = load_project_settings(CONFIG)
     reg = JsonProjectRegistry(PROJECTS_DIR).load()

@@ -54,9 +54,18 @@ from rag_core.executors.infrastructure.hierarchy_acl import HierarchyTeamDirecto
 from rag_core.executors.infrastructure.issues_acl import referral_requests
 from rag_core.ike.application.services import IkeService, IkeSummaryService
 from rag_core.ike.domain.model import IkeGraph, RelationType
-from rag_core.ike.infrastructure.executors_acl import executor_names, referrals_by_item
+from rag_core.ike.infrastructure.conflict_pairs import (
+    conflict_pairs_path,
+    load_conflict_pairs,
+)
+from rag_core.ike.infrastructure.executors_acl import (
+    executor_ids_by_item,
+    executor_names,
+    referrals_by_item,
+)
 from rag_core.ike.infrastructure.issues_acl import issue_view
 from rag_core.ike.infrastructure.retrieval_acl import RetrieverKnowledgeSearch
+from rag_core.ike.infrastructure.similar_pairs import similar_issue_pairs
 from rag_core.issues.application.services import load_issue_registry
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
 from rag_core.qa.domain.fact_check import CitedFactValidator
@@ -271,7 +280,29 @@ def main() -> int:
     lexical = build_retriever(
         corpus.records, scope=corpus.scope, config=settings.retrieval
     )
-    view = issue_view(case) if case is not None else None
+    named_exec = (
+        {
+            str(sub.identifier): tuple(sub.executors)
+            for sub in case.subissues
+            if sub.executors
+        }
+        if case is not None
+        else {}
+    )
+    view = (
+        issue_view(case, executor_ids_by_item(named_exec, executors))
+        if case is not None
+        else None
+    )
+    similar = (
+        similar_issue_pairs(
+            case, list(issues), min_score=settings.ike.similar_issue_min_score
+        )
+        if case is not None
+        else []
+    )
+    known_docs = {str(r.document_id) for r in corpus.records}
+    conflicts = load_conflict_pairs(conflict_pairs_path(root), known_docs)
     referrals = referrals_by_item(case_plans, executors)
     names = executor_names(executors)
     validator = CitedFactValidator()
@@ -280,15 +311,29 @@ def main() -> int:
         top_k=TOP_K,
         min_lexical=settings.qa.evidence_min_lexical,
         min_vector=settings.qa.evidence_min_vector,
+        similar_issue_min_score=settings.ike.similar_issue_min_score,
     )
     graph_error = ""
     registry_graph = offline_graph = None
     offline_cmp: dict = {}
     try:
         if view is not None:
-            registry_graph = IkeService().build(view, referrals)
+            registry_graph = IkeService(
+                similar_issue_min_score=settings.ike.similar_issue_min_score
+            ).build(
+                view,
+                referrals,
+                similar_pairs=similar,
+                conflict_pairs=conflicts,
+            )
             offline_cmp = offline_ike.compare(view)
-            offline_graph = offline_ike.build(view, referrals, offline_cmp)
+            offline_graph = offline_ike.build(
+                view,
+                referrals,
+                offline_cmp,
+                similar_pairs=similar,
+                conflict_pairs=conflicts,
+            )
     except Exception as exc:  # noqa: BLE001 - reported as a failed check
         graph_error = f"{type(exc).__name__}: {exc}"
     summaries = IkeSummaryService(validator)
@@ -327,6 +372,8 @@ def main() -> int:
                         referrals,
                         names,
                         validator,
+                        similar_pairs=similar,
+                        conflict_pairs=conflicts,
                     ),
                 }
             except Exception as exc:  # noqa: BLE001 - the live step never breaks the kit status
@@ -585,6 +632,9 @@ def live_step(
     referrals,
     names,
     validator,
+    *,
+    similar_pairs: list | None = None,
+    conflict_pairs: list | None = None,
 ) -> dict:
     embedder = OllamaEmbedder(
         client,
@@ -620,9 +670,16 @@ def live_step(
         top_k=TOP_K,
         min_lexical=settings.qa.evidence_min_lexical,
         min_vector=settings.qa.evidence_min_vector,
+        similar_issue_min_score=settings.ike.similar_issue_min_score,
     )
     comparisons = ike.compare(view)
-    graph = ike.build(view, referrals, comparisons)
+    graph = ike.build(
+        view,
+        referrals,
+        comparisons,
+        similar_pairs=similar_pairs,
+        conflict_pairs=conflict_pairs,
+    )
     chat = OllamaChatModel(
         client,
         settings.generation.model,
