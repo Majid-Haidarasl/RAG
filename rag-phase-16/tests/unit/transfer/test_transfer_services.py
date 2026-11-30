@@ -43,6 +43,22 @@ def test_transfer_builds_reviewed_package() -> None:
     ]
 
 
+def test_transfer_service_uses_layer_min_judge_score() -> None:
+    reviewer, _ = rule_reviewer()
+    svc = TransferService(
+        knowledge_map(team_hw(), deputy()),
+        RuleBook(),
+        TransferPackageBuilder(VERSIONS),
+        reviewer,
+        layer_min_judge={2: 19, 1: None},
+        default_min_judge=18,
+    )
+    draft = svc.draft(CYCLE, step("N-HW-REP", "N-HW", 3, 2), [], 0)
+    assert draft.package.min_judge_score == 19
+    blank = svc.draft(CYCLE, step("N-HW", "N-CEO", 2, 1, order=2), [], 0)
+    assert blank.package.min_judge_score == 18
+
+
 def test_unknown_node_gets_empty_knowledge_or_fails() -> None:
     svc = service()
     k = svc.knowledge_of("N-HW-SAL", 3)

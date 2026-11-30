@@ -5,7 +5,13 @@ from dataclasses import replace
 import pytest
 
 from rag_core.shared_kernel.errors import InvariantError, NotFoundError
-from rag_core.transfer.domain.levels import DEFAULT_RULES, AggregationMode, RuleBook
+from rag_core.transfer.domain.levels import (
+    DEFAULT_MIN_JUDGE_SCORE,
+    DEFAULT_RULES,
+    AggregationMode,
+    RuleBook,
+    resolve_min_judge_score,
+)
 from rag_core.transfer.domain.model import L0_REQUIRED_FIELDS, TransferDetailLevel
 
 pytestmark = [pytest.mark.transfer, pytest.mark.transfer_pkg]
@@ -62,6 +68,18 @@ def test_ruleset_carries_layer_and_no_word_limit() -> None:
         rs.layer.value == 2 and rs.detail_level is TransferDetailLevel.TECHNICAL_SUMMARY
     )
     assert rs.max_words is None and rs.min_judge_score == 18
+
+
+def test_ruleset_uses_layer_min_judge_score() -> None:
+    assert RuleBook().for_layer(1).ruleset(min_judge_score=19).min_judge_score == 19
+    assert (
+        RuleBook().for_layer(1).ruleset(min_judge_score=None).min_judge_score
+        == DEFAULT_MIN_JUDGE_SCORE
+        == 18
+    )
+    assert resolve_min_judge_score(None) == 18
+    assert resolve_min_judge_score(None, accept_total=17) == 17
+    assert resolve_min_judge_score(16) == 16
 
 
 def test_unknown_layer_and_level() -> None:

@@ -95,6 +95,7 @@ from rag_core.transfer.infrastructure.csv_export import (
     export_latest,
     round_trip_problems,
 )
+from rag_core.transfer.infrastructure.detail_rules import load_detail_rules
 from rag_core.transfer.infrastructure.ike_acl import leads_and_lacks
 from rag_core.transfer.infrastructure.judging_acl import (
     CaseJudgeAdapter,
@@ -310,7 +311,7 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001 - reported as a failed check
             errors.append(f"ike: {type(exc).__name__}: {exc}")
 
-    rules = RuleBook()
+    rules = RuleBook(load_detail_rules(root / "config" / "transfer" / "detail_rules.yaml"))
     rubric = load_rubric(root / jset.files.rubric)
     validator = CitedFactValidator()
     rule_judge = RuleBasedJudge(rubric, validator, jset.rules)
@@ -338,7 +339,17 @@ def main() -> int:
         mismatches += sender_level_mismatches(
             org, plan.senders, {r.receiving_layer: r.level.value for r in rules.rules}
         )
-        service = TransferService(knowledge, rules, builder, reviewer)
+        layer_min_judge = {
+            index: layer.min_judge_score for index, layer in org.layers.items()
+        }
+        service = TransferService(
+            knowledge,
+            rules,
+            builder,
+            reviewer,
+            layer_min_judge=layer_min_judge,
+            default_min_judge=rubric.accept_total,
+        )
         processor = CycleProcessor(service)
 
         # ---- the real cycle: SQLite + CSV export + UC-09 deliveries
@@ -417,7 +428,14 @@ def main() -> int:
                 u = tset.update_check
                 changed = with_item_status(knowledge, u.node, u.item, u.status)
                 third_run = CycleProcessor(
-                    TransferService(changed, rules, builder, reviewer)
+                    TransferService(
+                        changed,
+                        rules,
+                        builder,
+                        reviewer,
+                        layer_min_judge=layer_min_judge,
+                        default_min_judge=rubric.accept_total,
+                    )
                 ).run(cycle, plan, store=scratch)
                 third = third_run.report.counts()
                 changed_nodes = sorted(

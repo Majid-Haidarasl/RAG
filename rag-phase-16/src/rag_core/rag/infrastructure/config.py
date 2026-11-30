@@ -8,6 +8,18 @@ from typing import Any
 
 import yaml
 
+from rag_core.issues.domain.comparison import (
+    DUPLICATE_MIN_TEXT,
+    DUPLICATE_SCORE,
+    META_WEIGHT,
+    META_WEIGHTS,
+    RELATED_SCORE,
+    SEMANTIC_COSINE_WEIGHT,
+    SEMANTIC_META_WEIGHT,
+    SEMANTIC_TEXT_WEIGHT,
+    TEXT_WEIGHT,
+    ComparisonConfig,
+)
 from rag_core.rag.domain.retriever import RetrievalConfig
 from rag_core.shared_kernel.errors import InvariantError
 
@@ -124,6 +136,41 @@ class IkeSettings:
 
 
 @dataclass(frozen=True)
+class IssuesComparisonSettings:
+    """Thresholds and score mix for ``IssueComparator`` (``issues.comparison``)."""
+
+    duplicate_score: float = DUPLICATE_SCORE
+    duplicate_min_text: float = DUPLICATE_MIN_TEXT
+    related_score: float = RELATED_SCORE
+    text_weight: float = TEXT_WEIGHT
+    meta_weight: float = META_WEIGHT
+    semantic_text_weight: float = SEMANTIC_TEXT_WEIGHT
+    semantic_cosine_weight: float = SEMANTIC_COSINE_WEIGHT
+    semantic_meta_weight: float = SEMANTIC_META_WEIGHT
+    meta_weights: dict[str, float] = field(default_factory=lambda: dict(META_WEIGHTS))
+
+    def to_comparison_config(self) -> ComparisonConfig:
+        return ComparisonConfig(
+            duplicate_score=self.duplicate_score,
+            duplicate_min_text=self.duplicate_min_text,
+            related_score=self.related_score,
+            text_weight=self.text_weight,
+            meta_weight=self.meta_weight,
+            semantic_text_weight=self.semantic_text_weight,
+            semantic_cosine_weight=self.semantic_cosine_weight,
+            semantic_meta_weight=self.semantic_meta_weight,
+            meta_weights=dict(self.meta_weights),
+        )
+
+
+@dataclass(frozen=True)
+class IssuesSettings:
+    comparison: IssuesComparisonSettings = field(
+        default_factory=IssuesComparisonSettings
+    )
+
+
+@dataclass(frozen=True)
 class RagSettings:
     config_version: str = "0.8.0"
     ollama: OllamaSettings = field(default_factory=OllamaSettings)
@@ -136,6 +183,7 @@ class RagSettings:
     index: IndexSettings = field(default_factory=IndexSettings)
     ingestion: IngestionSettings = field(default_factory=IngestionSettings)
     ike: IkeSettings = field(default_factory=IkeSettings)
+    issues: IssuesSettings = field(default_factory=IssuesSettings)
 
 
 def _build(cls: type, data: dict[str, Any] | None, section: str) -> Any:
@@ -195,6 +243,26 @@ def _build_qa(data: dict[str, Any] | None) -> QaSettings:
     )
 
 
+def _build_issues(data: dict[str, Any] | None) -> IssuesSettings:
+    if data is None:
+        return IssuesSettings()
+    if not isinstance(data, dict):
+        raise InvariantError("config section 'issues' must be a mapping")
+    unknown = sorted(set(data) - {"comparison"})
+    if unknown:
+        raise InvariantError(f"unknown keys in 'issues': {', '.join(unknown)}")
+    comparison = _build(
+        IssuesComparisonSettings, data.get("comparison"), "issues.comparison"
+    )
+    # Validate blend weights via ComparisonConfig (raises InvariantError).
+    comparison.to_comparison_config()
+    return IssuesSettings(comparison=comparison)
+
+
+def comparison_config_from_settings(settings: RagSettings) -> ComparisonConfig:
+    return settings.issues.comparison.to_comparison_config()
+
+
 def settings_from_dict(data: dict[str, Any]) -> RagSettings:
     if not isinstance(data, dict):
         raise InvariantError("config/rag.yaml must be a mapping of sections")
@@ -208,7 +276,9 @@ def settings_from_dict(data: dict[str, Any]) -> RagSettings:
         "ike": IkeSettings,
     }
     unknown = sorted(
-        set(data) - set(sections) - {"config_version", "ingestion", "knowledge", "qa"}
+        set(data)
+        - set(sections)
+        - {"config_version", "ingestion", "knowledge", "qa", "issues"}
     )
     if unknown:
         raise InvariantError(f"unknown config sections: {', '.join(unknown)}")
@@ -218,6 +288,7 @@ def settings_from_dict(data: dict[str, Any]) -> RagSettings:
         ingestion=_build_ingestion(data.get("ingestion")),
         knowledge=_build_knowledge(data.get("knowledge")),
         qa=_build_qa(data.get("qa")),
+        issues=_build_issues(data.get("issues")),
         **built,
     )
 

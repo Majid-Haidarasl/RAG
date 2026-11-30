@@ -83,7 +83,7 @@ R1–R5 come from the Phase 1 registry README; the rest are new.
 | N-SOURCE | source documents exist in the catalog |
 | N-STATUS / N-CONF / N-RETIRED-PARENT | valid status and confidentiality (`per item` accepted), no active node under a retired one |
 | N-COSTCENTER | warning only (N-LIB has no cost center in the Phase 1 data) |
-| L-* | layer indices unique and contiguous from 0, `L{n}` codes, bilingual names, detail level ∈ {executive, managerial, technical_summary, detailed_technical}, judge score 0–20, integer word limit |
+| L-* | layer indices unique and contiguous from 0, `L{n}` codes, bilingual names, detail level ∈ {executive, managerial, technical_summary, detailed_technical}, judge score 0–20 or blank (blank → `None` in memory; transfer resolves it to the judge rubric `accept_total`, never a silent `0`), integer word limit |
 | T-* | every layer has a transfer requirement: valid direction, target layer exists (up → n−1, down → n+1), hand-over text, ≥ 2 minimum artefacts, ≥ 1 approval, required feedback, source documents |
 | M-* | document map: ids in the catalog, node exists, role valid, no duplicate link, exactly one owner per document, owner = catalog owner, retired nodes own nothing; unmapped corpus documents → warning |
 

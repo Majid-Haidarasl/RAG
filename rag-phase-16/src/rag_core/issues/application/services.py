@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rag_core.issues.domain.comparison import (
+    ComparisonConfig,
     ComparisonResult,
     IssueComparator,
     MatchLabel,
@@ -19,6 +20,10 @@ from rag_core.issues.domain.validation import (
 )
 from rag_core.issues.infrastructure.memory import InMemoryIssueRepository
 from rag_core.issues.infrastructure.registry_json import JsonIssueRegistry
+from rag_core.rag.infrastructure.config import (
+    RagSettings,
+    comparison_config_from_settings,
+)
 from rag_core.shared_kernel.errors import InvariantError
 from rag_core.shared_kernel.events import DomainEvent
 
@@ -66,6 +71,25 @@ class IssueService:
         self.comparator = comparator or IssueComparator()
         self.decomposer = decomposer or RuleBasedDecomposer(directory=directory)
         self.events: list[DomainEvent] = []
+
+    @classmethod
+    def from_settings(
+        cls,
+        repository: InMemoryIssueRepository,
+        directory: OrgDirectory,
+        settings: RagSettings,
+        *,
+        decomposer: IssueDecomposer | None = None,
+        comparison: ComparisonConfig | None = None,
+    ) -> IssueService:
+        """Build with ``issues.comparison`` from ``config/rag.yaml`` (via settings)."""
+        config = comparison or comparison_config_from_settings(settings)
+        return cls(
+            repository,
+            directory,
+            comparator=IssueComparator(config),
+            decomposer=decomposer,
+        )
 
     def compare(self, issue: Issue) -> ComparisonResult:
         return self.comparator.compare(issue, self.repo.all())

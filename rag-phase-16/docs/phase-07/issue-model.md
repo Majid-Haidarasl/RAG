@@ -147,7 +147,7 @@ The comparison is deterministic, offline and uses only the standard library. No 
    | category | equal | 0.15 |
    | contract | equal | 0.20 |
 
-4. **Score.** `0.6·text + 0.4·meta`. With the optional `TextEmbedder` port the score is `0.45·text + 0.20·cosine + 0.35·meta`. No embedder is wired in, and tests use a fake one.
+4. **Score.** `0.6·text + 0.4·meta`. With the optional `TextEmbedder` port the score is `0.45·text + 0.20·cosine + 0.35·meta`. Weights and label floors come from `config/rag.yaml` → `issues.comparison` (loaded into `ComparisonConfig`); module constants are fallback defaults matching that YAML. `text_weight + meta_weight` and the three `semantic_*` weights must each sum to `1.0`. No embedder is wired in, and tests use a fake one. IKE still overrides only `related_score` via `ike.similar_issue_min_score`.
 5. **Labels.**
 
    | Label | Rule |

@@ -14,12 +14,12 @@ Issue #11 names `src/processing/` and `src/transfer/`. As in earlier phases the 
 |---|---|
 | cyclic processing | `processing/domain/cycle.py` (`ProcessingCycle`, `StepResult`, `CycleReport`), `processing/domain/plan.py` (`TreeNode`, `build_plan`), `processing/application/services.py` (`CycleProcessor`), `processing/infrastructure/hierarchy_acl.py` |
 | TransferPackage generation | `transfer/domain/items.py` (items, issue groups, capacity, `NodeKnowledge`), `transfer/domain/render.py` (facts and texts), `transfer/domain/builder.py` (`TransferPackageBuilder`), `transfer/application/services.py` (`TransferService`) |
-| detail levels | `transfer/domain/levels.py` (`DetailLevelRule`, `DEFAULT_RULES`, `RuleBook`) |
-| quality gate | `transfer/domain/review.py` (fact check + judge), `transfer/infrastructure/judging_acl.py` (package → Phase 10 judge case) |
+| detail levels | `transfer/domain/levels.py` (`DetailLevelRule`, `DEFAULT_RULES`, `RuleBook`); YAML `config/transfer/detail_rules.yaml` via `transfer/infrastructure/detail_rules.py` (soft-fail to `DEFAULT_RULES`) |
+| quality gate | `transfer/domain/review.py` (fact check + judge), `transfer/infrastructure/judging_acl.py` (package → Phase 10 judge case; accept bar = package `min_judge_score` from the receiving layer registry, or rubric `accept_total` when blank) |
 | AI transfer suggestions | `transfer/domain/suggestions.py`, `SuggestionService`; prompts in `config/prompts/transfer/suggestions.yaml` |
 | CSV / DB storage of latest packages | `transfer/infrastructure/sqlite_store.py`, `transfer/infrastructure/csv_export.py` (uses the Phase 3 `csv_format.py`) |
 | inputs from other contexts | `transfer/infrastructure/sources_acl.py` (hierarchy, lifecycle versions, issues, executors), `transfer/infrastructure/ike_acl.py` (Phase 9 leads and knowledge lacks) |
-| settings | `config/transfer.yaml`, `transfer/infrastructure/config.py` |
+| settings | `config/transfer.yaml`, `transfer/infrastructure/config.py`; detail rules in `config/transfer/detail_rules.yaml` |
 | run + summary | `scripts/run_transfer_check.py` (called last by `scripts/setup_and_test.sh`) |
 | tests | `tests/unit/processing/`, `tests/unit/transfer/test_transfer_*.py`, helpers `tests/fixtures/transfer/samples.py` |
 

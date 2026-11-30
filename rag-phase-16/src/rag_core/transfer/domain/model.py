@@ -38,11 +38,15 @@ class TransferTrigger:
             raise InvariantError("trigger name is required")
 
 
+# Matches judge rubric ``accept_total``; used when the layer registry cell is blank.
+DEFAULT_MIN_JUDGE_SCORE = 18
+
+
 @dataclass
 class TransferRuleSet:
     layer: LayerIndex
     detail_level: TransferDetailLevel
-    min_judge_score: int = 18
+    min_judge_score: int = DEFAULT_MIN_JUDGE_SCORE
     max_words: int | None = None
     required_fields: tuple[str, ...] = ()
 
@@ -62,11 +66,14 @@ class TransferPackage:
     fields: dict[str, str]
     citations: tuple[Citation, ...] = ()
     status: PackageStatus = PackageStatus.DRAFT
+    min_judge_score: int = DEFAULT_MIN_JUDGE_SCORE
     events: list[DomainEvent] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.source_node == self.target_node:
             raise InvariantError("a package cannot be sent to its own node")
+        if self.min_judge_score < 0 or self.min_judge_score > 20:
+            raise InvariantError("min_judge_score must be in [0, 20]")
 
     @classmethod
     def assemble(
@@ -101,6 +108,7 @@ class TransferPackage:
             detail_level=rules.detail_level,
             fields=dict(fields),
             citations=tuple(citations),
+            min_judge_score=rules.min_judge_score,
         )
         package.events.append(
             DomainEvent(

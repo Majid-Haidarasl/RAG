@@ -32,16 +32,15 @@ if _src.is_dir() and str(_src) not in sys.path:
 
 from rag_core import __version__
 from rag_core.issues.application.services import load_issue_registry
-from rag_core.issues.domain.comparison import (
-    DUPLICATE_MIN_TEXT,
-    DUPLICATE_SCORE,
-    RELATED_SCORE,
-    IssueComparator,
-)
+from rag_core.issues.domain.comparison import IssueComparator
 from rag_core.issues.domain.decomposition import RuleBasedDecomposer
 from rag_core.issues.domain.status import IssueStatus
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
 from rag_core.issues.infrastructure.registry_json import issue_from_sample
+from rag_core.rag.infrastructure.config import (
+    comparison_config_from_settings,
+    load_settings,
+)
 from rag_core.shared_kernel.errors import DomainError
 
 KIT = f"rag-core {__version__} (phase 7 issues)"
@@ -120,6 +119,8 @@ def main() -> int:
     args = parser.parse_args()
 
     root = find_root(args.root)
+    rag_settings = load_settings(root / "config" / "rag.yaml")
+    comparison_config = comparison_config_from_settings(rag_settings)
     org = HierarchyOrgDirectory.from_registry(root / "data" / "registry")
     loaded = load_issue_registry(root / "data" / "issues", org)
     report = loaded.report
@@ -169,7 +170,7 @@ def main() -> int:
             sub_positions[str(s.identifier)] = f"{p.scope.value}->{p.escalation_target}"
         invariants = invariant_checks(case)
 
-    comparator = IssueComparator()
+    comparator = IssueComparator(comparison_config)
     comparisons = []
     for sample in loaded.samples:
         result = comparator.compare(issue_from_sample(sample), issues)
@@ -235,9 +236,9 @@ def main() -> int:
         "invariants": invariants,
         "comparisons": comparisons,
         "thresholds": {
-            "duplicate_score": DUPLICATE_SCORE,
-            "duplicate_min_text": DUPLICATE_MIN_TEXT,
-            "related_score": RELATED_SCORE,
+            "duplicate_score": comparison_config.duplicate_score,
+            "duplicate_min_text": comparison_config.duplicate_min_text,
+            "related_score": comparison_config.related_score,
         },
     }
     out_dir = args.out or (root / "results" / "phase-07")
@@ -304,7 +305,9 @@ def main() -> int:
             + " ".join(f"{k}={'ok' if v else 'FAIL'}" for k, v in invariants.items())
         )
     print(
-        f"comparison_thresholds: duplicate>={DUPLICATE_SCORE} (text>={DUPLICATE_MIN_TEXT}) related>={RELATED_SCORE}"
+        f"comparison_thresholds: duplicate>={comparison_config.duplicate_score} "
+        f"(text>={comparison_config.duplicate_min_text}) "
+        f"related>={comparison_config.related_score}"
     )
     for c in comparisons:
         print(

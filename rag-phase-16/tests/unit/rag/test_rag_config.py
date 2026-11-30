@@ -42,6 +42,24 @@ def test_shipped_config_matches_phase2_decisions() -> None:
     assert s.ike.similar_issue_min_score == 0.25
     assert s.qa.related_refs.use_ike is True
     assert s.ike.graph_path == "results/phase-09/ike-graph.json"
+    cmp = s.issues.comparison
+    assert (cmp.duplicate_score, cmp.duplicate_min_text, cmp.related_score) == (
+        0.60,
+        0.45,
+        0.25,
+    )
+    assert (cmp.text_weight, cmp.meta_weight) == (0.6, 0.4)
+    assert (
+        cmp.semantic_text_weight,
+        cmp.semantic_cosine_weight,
+        cmp.semantic_meta_weight,
+    ) == (0.45, 0.20, 0.35)
+    assert cmp.meta_weights == {
+        "nodes": 0.35,
+        "documents": 0.30,
+        "category": 0.15,
+        "contract": 0.20,
+    }
 
 
 def test_defaults_when_sections_missing() -> None:
@@ -53,6 +71,8 @@ def test_defaults_when_sections_missing() -> None:
     assert s.ike.similar_issue_min_score == 0.25
     assert s.qa.related_refs.use_ike is True
     assert s.ike.graph_path == "results/phase-09/ike-graph.json"
+    assert s.issues.comparison.related_score == 0.25
+    assert s.issues.comparison.text_weight == 0.6
 
 
 def test_unknown_keys_rejected() -> None:
@@ -62,6 +82,25 @@ def test_unknown_keys_rejected() -> None:
         settings_from_dict({"cloud": {}})
     with pytest.raises(InvariantError, match="mapping"):
         settings_from_dict({"qa": ["x"]})
+
+
+def test_comparison_weight_sums_must_equal_one() -> None:
+    with pytest.raises(InvariantError, match="text_weight \\+ meta_weight"):
+        settings_from_dict(
+            {"issues": {"comparison": {"text_weight": 0.5, "meta_weight": 0.3}}}
+        )
+    with pytest.raises(InvariantError, match="semantic_\\* weights"):
+        settings_from_dict(
+            {
+                "issues": {
+                    "comparison": {
+                        "semantic_text_weight": 0.5,
+                        "semantic_cosine_weight": 0.2,
+                        "semantic_meta_weight": 0.2,
+                    }
+                }
+            }
+        )
 
 
 def test_index_cache_is_gitignored() -> None:

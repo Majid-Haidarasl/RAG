@@ -27,10 +27,30 @@ from enum import StrEnum
 
 from rag_core.shared_kernel.errors import InvariantError, NotFoundError
 from rag_core.shared_kernel.layer import LayerIndex
-from rag_core.transfer.domain.model import TransferDetailLevel, TransferRuleSet
+from rag_core.transfer.domain.model import (
+    DEFAULT_MIN_JUDGE_SCORE,
+    TransferDetailLevel,
+    TransferRuleSet,
+)
 
 GAP_MODES = ("per_item", "list", "count")
 CAPACITY_MODES = ("per_person", "counts", "none")
+
+__all__ = [
+    "DEFAULT_MIN_JUDGE_SCORE",
+    "DEFAULT_RULES",
+    "AggregationMode",
+    "DetailLevelRule",
+    "RuleBook",
+    "resolve_min_judge_score",
+]
+
+
+def resolve_min_judge_score(
+    layer_score: int | None, accept_total: int = DEFAULT_MIN_JUDGE_SCORE
+) -> int:
+    """Blank/missing registry score → rubric ``accept_total`` (never a silent 0)."""
+    return accept_total if layer_score is None else layer_score
 
 
 class AggregationMode(StrEnum):
@@ -75,16 +95,23 @@ class DetailLevelRule:
             raise InvariantError("max_documents_per_item must be >= 0")
         LayerIndex(self.receiving_layer)
 
-    def ruleset(self) -> TransferRuleSet:
+    def ruleset(self, *, min_judge_score: int | None = None) -> TransferRuleSet:
         """The Phase 3 ``TransferRuleSet`` used to assemble the package.
 
         The word limit is enforced per language by the builder, so the rule set
         itself carries no ``max_words`` (the package holds both languages).
+        ``min_judge_score`` defaults to ``DEFAULT_MIN_JUDGE_SCORE`` (rubric
+        ``accept_total``); pass the receiving layer's registry value when known.
         """
+        score = (
+            DEFAULT_MIN_JUDGE_SCORE
+            if min_judge_score is None
+            else min_judge_score
+        )
         return TransferRuleSet(
             LayerIndex(self.receiving_layer),
             self.level,
-            min_judge_score=18,
+            min_judge_score=score,
             max_words=None,
             required_fields=self.required_fields,
         )

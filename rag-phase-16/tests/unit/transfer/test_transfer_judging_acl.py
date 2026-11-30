@@ -12,6 +12,7 @@ from rag_core.qa.domain.fact_check import CitedFactValidator
 from rag_core.transfer.infrastructure.judging_acl import (
     CaseJudgeAdapter,
     CombinedPackageJudge,
+    apply_package_min_judge_score,
     package_case,
 )
 from tests.fixtures.judge.samples import ScriptedJudgeModel, reply
@@ -43,6 +44,43 @@ def test_rule_adapter_scores_template_and_records_result() -> None:
     verdict = adapter.judge_package(draft_for(team_hw(), "N-HW", 2), "en")[0]
     assert verdict.judge == "rule" and verdict.accepted and verdict.out_of == 20
     assert adapter.results[0].origin == "transfer-template"
+
+
+def test_package_judge_uses_ruleset_min_judge_score() -> None:
+    """Package bar above an 18/20 fake score must reject; bar 18 must accept."""
+    from rag_core.judging.domain.results import JudgeResult
+    from rag_core.judging.domain.threshold import AcceptancePolicy
+
+    base_rubric = default_rubric()
+    scores = {
+        "grounding": 5,
+        "correctness": 5,
+        "citation": 4,
+        "completeness": 2,
+        "clarity": 2,
+    }  # total 18
+
+    class _FixedJudge:
+        name = "fixed"
+        rubric = base_rubric
+        policy = AcceptancePolicy(base_rubric)
+
+        def judge(self, case):  # type: ignore[no-untyped-def]
+            return JudgeResult.for_case(
+                case, self.name, scores, self.policy.decide(scores)
+            )
+
+    draft = draft_for(team_hw(), "N-HW", 2)
+    assert draft.package.min_judge_score == 18
+    adapter = CaseJudgeAdapter(_FixedJudge())
+    assert adapter.judge_package(draft, "en")[0].accepted
+    draft.package.min_judge_score = 19
+    raised = adapter.judge_package(draft, "en")[0]
+    assert not raised.accepted and raised.total == 18
+    assert any(r.startswith("total ") for r in raised.reasons)
+    base = adapter.results[0]
+    assert apply_package_min_judge_score(base, 18, base_rubric).accepted
+    assert not apply_package_min_judge_score(base, 19, base_rubric).accepted
 
 
 def test_negative_copies_are_rejected_by_the_rule_judge() -> None:
