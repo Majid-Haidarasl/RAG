@@ -685,6 +685,7 @@ def live_step(
         min_lexical=settings.qa.evidence_min_lexical,
         min_vector=settings.qa.evidence_min_vector,
         similar_issue_min_score=settings.ike.similar_issue_min_score,
+        clock=lambda: datetime.now(UTC).isoformat(timespec="seconds"),
     )
     comparisons = ike.compare(view)
     graph = ike.build(

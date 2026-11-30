@@ -132,6 +132,10 @@ class IkeRelation:
     relation_type: RelationType
     confidence: RelationConfidence
     source_note: str = ""
+    # Spec 13: when the relation was created (ISO-8601, UTC) and which input or
+    # rule produced it. Both optional so older graph JSON still loads.
+    created_at: str = ""
+    provenance: str = ""
 
     def __post_init__(self) -> None:
         if not self.source_id or not self.target_id:
@@ -150,6 +154,8 @@ class IkeRelation:
             "type": self.relation_type.value,
             "confidence": round(self.confidence.value, 4),
             "note": self.source_note,
+            "created_at": self.created_at,
+            "provenance": self.provenance,
         }
 
     @classmethod
@@ -172,6 +178,8 @@ class IkeRelation:
             relation_type=relation_type,
             confidence=confidence,
             source_note=str(data.get("note") or ""),
+            created_at=str(data.get("created_at") or ""),
+            provenance=str(data.get("provenance") or ""),
         )
 
 

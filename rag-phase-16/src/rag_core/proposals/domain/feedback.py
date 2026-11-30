@@ -52,7 +52,20 @@ class FeedbackDraft:
 
 @dataclass(frozen=True)
 class FeedbackReport:
-    """Compact summary of automated bidder feedback (glossary FeedbackReport)."""
+    """Compact summary of automated bidder feedback (glossary FeedbackReport, spec 15.3).
+
+    Every list is derived from data the core already holds, so each entry can be
+    traced to an RFP criterion or to the registered proposal:
+
+    * ``strengths`` / ``weaknesses``: criteria where this proposal has the highest /
+      lowest score among the evaluated proposals (``"<criterion> (<name>) <score>"``);
+      the recorded evaluator feedback text is added to ``weaknesses``.
+    * ``unclear_assumptions``: clarification requests about assumptions.
+    * ``ambiguities``: the remaining clarification requests.
+    * ``technical_risks``: missing required response sections and evaluation errors.
+
+    A list is empty when the core has no data for it (no LLM is used).
+    """
 
     proposal_id: str
     rfp_id: str
@@ -61,6 +74,11 @@ class FeedbackReport:
     gaps: tuple[str, ...]
     missing_requirements: tuple[str, ...]
     recommendation: str
+    strengths: tuple[str, ...] = ()
+    weaknesses: tuple[str, ...] = ()
+    unclear_assumptions: tuple[str, ...] = ()
+    technical_risks: tuple[str, ...] = ()
+    ambiguities: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -71,10 +89,71 @@ class FeedbackReport:
             "gaps": list(self.gaps),
             "missing_requirements": list(self.missing_requirements),
             "recommendation": self.recommendation,
+            "strengths": list(self.strengths),
+            "weaknesses": list(self.weaknesses),
+            "unclear_assumptions": list(self.unclear_assumptions),
+            "technical_risks": list(self.technical_risks),
+            "ambiguities": list(self.ambiguities),
         }
 
 
-def feedback_report(draft: FeedbackDraft, evaluation: Evaluation) -> FeedbackReport:
+ASSUMPTION_MARKERS = ("assum", "فرض")
+
+
+def _criterion_extremes(
+    evaluation: Evaluation, proposal_id: str, bp: Blueprint | None, language: str
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    own = evaluation.get(proposal_id)
+    if own is None:
+        return (), ()
+    strengths: list[str] = []
+    weaknesses: list[str] = []
+    for line in own.lines:
+        peers = [
+            other.line(line.criterion_id)
+            for other in evaluation.scores
+            if other.proposal_id != proposal_id
+        ]
+        scores = [x.score for x in peers if x is not None]
+        if not scores:
+            continue
+        c = bp.criterion(line.criterion_id) if bp is not None else None
+        label = f"{line.criterion_id} ({c.name(language)})" if c else line.criterion_id
+        row = f"{label} {text(line.score)}"
+        if line.score > max(scores):
+            strengths.append(row)
+        elif line.score < min(scores):
+            weaknesses.append(row)
+    return tuple(strengths), tuple(weaknesses)
+
+
+def _clarification_split(
+    registry: ProposalRegistry | None, proposal_id: str, language: str
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    p = registry.get(proposal_id) if registry is not None else None
+    if p is None:
+        return (), ()
+    shown = p.clarifications(language)
+    en, fa = p.clarifications("en"), p.clarifications("fa")
+    assumptions: list[str] = []
+    rest: list[str] = []
+    for i, item in enumerate(shown):
+        probes = [item]
+        if i < len(en):
+            probes.append(en[i])
+        if i < len(fa):
+            probes.append(fa[i])
+        marked = any(m in x.lower() for x in probes for m in ASSUMPTION_MARKERS)
+        (assumptions if marked else rest).append(item)
+    return tuple(assumptions), tuple(rest)
+
+
+def feedback_report(
+    draft: FeedbackDraft,
+    evaluation: Evaluation,
+    bp: Blueprint | None = None,
+    registry: ProposalRegistry | None = None,
+) -> FeedbackReport:
     scored = evaluation.get(draft.proposal_id)
     score = scored.weighted if scored is not None else None
     missing = tuple(scored.missing_sections) if scored is not None else ()
@@ -85,14 +164,31 @@ def feedback_report(draft: FeedbackDraft, evaluation: Evaluation) -> FeedbackRep
         recommendation = f"not_selected:{winner.proposal_id}"
     else:
         recommendation = "undecided"
+    lang = draft.language
+    strengths, weaknesses = _criterion_extremes(
+        evaluation, draft.proposal_id, bp, lang
+    )
+    p = registry.get(draft.proposal_id) if registry is not None else None
+    if p is not None and p.feedback(lang):
+        weaknesses = (*weaknesses, p.feedback(lang))
+    assumptions, ambiguities = _clarification_split(registry, draft.proposal_id, lang)
+    label = "بخش لازم ناقص" if lang == "fa" else "missing required section"
+    risks = tuple(f"{label}: {m}" for m in missing)
+    if scored is not None and scored.error:
+        risks = (*risks, scored.error)
     return FeedbackReport(
         draft.proposal_id,
         draft.rfp_id,
-        draft.language,
+        lang,
         float(score) if score is not None else None,
         draft.gaps,
         missing,
         recommendation,
+        strengths=strengths,
+        weaknesses=weaknesses,
+        unclear_assumptions=assumptions,
+        technical_risks=risks,
+        ambiguities=ambiguities,
     )
 
 

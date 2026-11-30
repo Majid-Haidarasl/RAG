@@ -28,7 +28,8 @@ dependency".
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from rag_core.ike.domain.comparison import IssueKnowledgeComparison
 from rag_core.ike.domain.model import (
@@ -56,6 +57,14 @@ NOTE_SIMILAR = "issue similarity score {score:.4f}"
 
 DEFAULT_SIMILAR_ISSUE_MIN_SCORE = 0.25
 
+# Provenance labels: which input produced a relation.
+PROV_REGISTRY = "issue_registry"
+PROV_SIMILARITY = "issue_similarity"
+PROV_CONFLICTS = "conflict_pairs"
+PROV_COMPARISON = "knowledge_comparison"
+PROV_REFERRALS = "executor_referrals"
+PROV_LACKS = "knowledge_lack_analysis"
+
 
 def suggestion_confidence(rank: int) -> float:
     """Retrieved-but-not-cited documents: 0.7 at rank 1, minus 0.1 per rank, floor 0.3."""
@@ -75,6 +84,12 @@ def _rel(
 
 
 class IkeGraphBuilder:
+    """Builds the graph; stamps every relation with provenance and, when a clock
+    is injected, a ``created_at`` timestamp (no clock keeps output deterministic)."""
+
+    def __init__(self, clock: Callable[[], str] | None = None) -> None:
+        self.clock = clock
+
     def build(
         self,
         issue: IssueView,
@@ -87,6 +102,20 @@ class IkeGraphBuilder:
     ) -> IkeGraph:
         comparisons = comparisons or {}
         graph = IkeGraph(NodeIdentifier(issue.owner_node))
+        created_at = self.clock() if self.clock is not None else ""
+        stamped = 0
+
+        def stamp(provenance: str) -> None:
+            nonlocal stamped
+            for i in range(stamped, len(graph.relations)):
+                r = graph.relations[i]
+                graph.relations[i] = replace(
+                    r,
+                    created_at=r.created_at or created_at,
+                    provenance=r.provenance or provenance,
+                )
+            stamped = len(graph.relations)
+
         for doc in dict.fromkeys(issue.related_documents):
             if doc != issue.issue_id:
                 graph.add_if_absent(
@@ -127,18 +156,25 @@ class IkeGraphBuilder:
                             NOTE_BLOCKED,
                         )
                     )
+        stamp(PROV_REGISTRY)
         self._similar(graph, issue, similar_pairs, similar_issue_min_score)
+        stamp(PROV_SIMILARITY)
         for source, target, note in conflict_pairs or ():
             graph.add_if_absent(
                 _rel(source, target, RelationType.CONFLICTS, 1.0, note)
             )
+        stamp(PROV_CONFLICTS)
         for sub in issue.sub_items:
             self._knowledge(graph, sub, comparisons.get(sub.item_id))
             self._supports(graph, sub, comparisons.get(sub.item_id))
+            stamp(PROV_COMPARISON)
             self._executors(graph, sub, referrals.get(sub.item_id, []))
+            stamp(PROV_REFERRALS)
             self._worked_on(graph, sub)
+            stamp(PROV_REGISTRY)
         for sub in issue.sub_items:
             self._lacks(graph, issue, sub, referrals, comparisons.get(sub.item_id))
+        stamp(PROV_LACKS)
         return graph
 
     def _similar(

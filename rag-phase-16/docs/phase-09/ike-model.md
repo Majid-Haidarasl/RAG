@@ -109,6 +109,8 @@ Knowledge lacks:
 * cited document outside the owner node's scope → 0.6;
 * no in-scope evidence → `gap:no-in-scope-evidence` (0.7).
 
+Every relation also carries `created_at` (ISO-8601 UTC, set when `IkeService` / `IkeGraphBuilder` gets a clock; `scripts/run_ike_check.py` passes one) and `provenance` (the input that produced it: `issue_registry`, `issue_similarity`, `conflict_pairs`, `knowledge_comparison`, `executor_referrals`, `knowledge_lack_analysis`). Both are optional in JSON: an older `ike-graph.json` without them still loads with empty values.
+
 `IkeGraph.validate()` reports duplicates, ill-typed relations, a sub-issue part of another issue, cross-issue dependencies and dependency cycles; `IkeService.build` refuses an invalid graph. `add` stays permissive for the Phase 3 tests; `add_checked` enforces the rules.
 
 Expected registry-only graph for AR-ISS-024: 89 relations — relates_to 23, part_of 4, depends_on 2, blocked_by 2, can_handle 9, evidence_for 11, knowledge_lack 2, supports 23, executor_worked_on 9, similar_issue 4, conflicts 0 (empty curated pairs). Knowledge lacks: WIN → AR-HW-015 through the HW dependency, WEB → AR-RFP-025. The offline and live graphs add suggestions and comparison lacks, so their counts depend on the retrieval result (see the reference run below).

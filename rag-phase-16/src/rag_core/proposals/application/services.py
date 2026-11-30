@@ -142,9 +142,10 @@ class ProposalService:
         self, registry: ProposalRegistry, evaluation: Evaluation
     ) -> dict[str, dict[str, FeedbackReport]]:
         drafts = self.feedback(registry, evaluation)
+        bp = self.blueprint(registry)
         return {
             pid: {
-                lang: feedback_report(draft, evaluation)
+                lang: feedback_report(draft, evaluation, bp, registry)
                 for lang, draft in by_lang.items()
             }
             for pid, by_lang in drafts.items()
