@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from rag_core.judging.domain.model import JudgeThreshold
+from rag_core.judging.domain.model import JudgeRubric, JudgeThreshold
 from rag_core.shared_kernel.errors import InvariantError
 
 _KEY_RE = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
@@ -116,6 +116,11 @@ class Rubric:
     @property
     def label(self) -> str:
         return f"{self.rubric_id}@{self.version}"
+
+    @property
+    def judge_rubric(self) -> JudgeRubric:
+        """The Phase 3 ``JudgeRubric`` value object for this rubric (name + threshold)."""
+        return JudgeRubric(self.label, self.threshold)
 
     def criterion(self, key: str) -> Criterion:
         for c in self.criteria:

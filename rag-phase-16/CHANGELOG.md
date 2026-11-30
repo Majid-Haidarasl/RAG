@@ -5,6 +5,10 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Live Q&A opens a `RetrievalSession` (`RetrievalQuery`, `RetrievedChunk`,
+  `SimilarityScore`) per question and closes it grounded or abstained
+  (`QaAnswer.session`, not serialized). Rule and LLM judges attach a
+  `JudgeEvaluation` built from `Rubric.judge_rubric` (`JudgeResult.evaluation`).
 - DDD layering: application modules no longer import infrastructure and domain
   modules no longer import application code (AST test in
   `tests/unit/hardening/`). File loaders and default wiring moved to

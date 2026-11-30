@@ -98,6 +98,8 @@ Invariants:
 | Events | `AnswerGenerated`, `AnswerAbstained` | |
 | Repository port | `RetrievalSessionRepository` | optional persistence later |
 
+Live path: `NodeScopedQaService.ask` opens one `RetrievalSession` per question (`RetrievalQuery` from the question, asking node, detected language and `top_k`), records the in-scope hits as allowed `RetrievedChunk`s and the out-of-scope probe evidence as not allowed (the aggregate drops them), and closes it with `ground` (only a verified, cited answer, the same rule as `QaAnswer.to_rag_answer`) or `abstain` (refusal status or `UNVERIFIED`). `SimilarityScore` is the cosine clamped to [0, 1], or the BM25 score divided by the best BM25 score of the result in lexical-only mode. The session is `QaAnswer.session` and is not serialized.
+
 Invariants:
 
 1. Query text is non-empty.
@@ -205,6 +207,8 @@ Invariants:
 | VO | `Verdict` | pass / fail |
 | Port | `JudgePort` | returns raw JSON text |
 | Event | `JudgeScoreBelowThreshold` | |
+
+Live path: `Rubric.judge_rubric` gives the `JudgeRubric` (name `rubric_id@version`, threshold `accept_total/out_of`). The rule judge and `LlmJudge` attach `JudgeResult.evaluation`, a `JudgeEvaluation` built by `JudgeEvaluation.from_outcome`: score = policy total, verdict = pass only when the `AcceptancePolicy` accepts (total *and* criterion minimums), `JudgeScoreBelowThreshold` with the policy reasons otherwise. An `error` result (unreadable reply) has no evaluation.
 
 Invariants:
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from rag_core.judging.domain.cases import JudgeCase
+from rag_core.judging.domain.model import JudgeEvaluation, JudgeRubric
 from rag_core.judging.domain.threshold import Decision, PolicyOutcome
 
 
@@ -26,6 +27,8 @@ class JudgeResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     tags: tuple[str, ...] = field(default_factory=tuple)
+    # Phase 3 ``JudgeEvaluation`` aggregate of this judgement (None for an error).
+    evaluation: JudgeEvaluation | None = field(default=None, compare=False, repr=False)
 
     @classmethod
     def for_case(
@@ -47,6 +50,21 @@ class JudgeResult:
             tags=case.tags,
             **extra,
         )  # type: ignore[arg-type]
+
+    @staticmethod
+    def evaluation_for(
+        rubric: JudgeRubric, outcome: PolicyOutcome, raw: str = ""
+    ) -> JudgeEvaluation | None:
+        if outcome.decision is Decision.ERROR:
+            return None
+        return JudgeEvaluation.from_outcome(
+            rubric,
+            raw,
+            outcome.total,
+            outcome.out_of,
+            accepted=outcome.accepted,
+            reasons=outcome.reasons,
+        )
 
     @property
     def accepted(self) -> bool:

@@ -7,7 +7,7 @@ from enum import StrEnum
 
 from rag_core.knowledge.domain.services import Citation
 from rag_core.qa.domain.citations import VerifiedCitation
-from rag_core.rag.domain.model import Answer, AnswerKind
+from rag_core.rag.domain.model import Answer, AnswerKind, RetrievalSession
 from rag_core.rag.domain.ports import EscalationRoute
 from rag_core.rag.domain.records import SearchFilters, SourceRef
 from rag_core.shared_kernel.errors import InvariantError
@@ -107,6 +107,8 @@ class QaAnswer:
     prompt_version: str = ""
     model: str = ""
     timings_s: dict[str, float] = field(default_factory=dict)
+    # Live RetrievalSession aggregate of this question (not serialized).
+    session: RetrievalSession | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.related, RelatedRefs):
