@@ -40,6 +40,8 @@ import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 
+from rag_core.ike.infrastructure.factories import ike_summary_service
+
 ROOT_CANDIDATE = Path(__file__).resolve().parents[1]
 _src = ROOT_CANDIDATE / "src"
 if _src.is_dir() and str(_src) not in sys.path:
@@ -48,13 +50,13 @@ if _src.is_dir() and str(_src) not in sys.path:
 from rag_core import __version__
 from rag_core.executors.application.services import (
     ExecutorMatchingService,
-    load_executor_registry,
     role_counts,
 )
 from rag_core.executors.domain.matching import ReferralPlan
 from rag_core.executors.infrastructure.hierarchy_acl import HierarchyTeamDirectory
 from rag_core.executors.infrastructure.issues_acl import referral_requests
-from rag_core.ike.application.services import IkeService, IkeSummaryService
+from rag_core.executors.infrastructure.loading import load_executor_registry
+from rag_core.ike.application.services import IkeService
 from rag_core.ike.domain.model import IkeGraph, RelationType
 from rag_core.ike.infrastructure.conflict_pairs import (
     conflict_pairs_path,
@@ -69,12 +71,12 @@ from rag_core.ike.infrastructure.graph_factory import ike_graph_path, write_ike_
 from rag_core.ike.infrastructure.issues_acl import issue_view
 from rag_core.ike.infrastructure.retrieval_acl import RetrieverKnowledgeSearch
 from rag_core.ike.infrastructure.similar_pairs import similar_issue_pairs
-from rag_core.issues.application.services import load_issue_registry
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
+from rag_core.issues.infrastructure.loading import load_issue_registry
 from rag_core.qa.domain.fact_check import CitedFactValidator
-from rag_core.rag.application.corpus import build_corpus_records
 from rag_core.rag.application.indexing import IndexBuilder, build_retriever
 from rag_core.rag.infrastructure.config import RagSettings, load_settings
+from rag_core.rag.infrastructure.corpus import build_corpus_records
 from rag_core.rag.infrastructure.ollama import (
     OllamaChatModel,
     OllamaClient,
@@ -339,7 +341,7 @@ def main() -> int:
             )
     except Exception as exc:  # noqa: BLE001 - reported as a failed check
         graph_error = f"{type(exc).__name__}: {exc}"
-    summaries = IkeSummaryService(validator)
+    summaries = ike_summary_service(validator)
     template = {}
     facts: list[str] = []
     if view is not None and offline_graph is not None:
@@ -703,7 +705,7 @@ def live_step(
         settings.ollama.keep_alive,
         settings.ollama.generate_timeout_s,
     )
-    service = IkeSummaryService(validator, chat)
+    service = ike_summary_service(validator, chat)
     summaries = {}
     for lang in ("fa", "en"):
         print(f"  summary {lang} ...", flush=True)

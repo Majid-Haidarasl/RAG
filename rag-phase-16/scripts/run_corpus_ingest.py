@@ -18,9 +18,9 @@ if src.is_dir() and str(src) not in sys.path:
     sys.path.insert(0, str(src))
 
 from rag_core import __version__
-from rag_core.ingestion.application.pipeline import ingest_file
 from rag_core.ingestion.domain.catalog import PERSIAN_DIGIT_ID_DOCUMENTS
 from rag_core.ingestion.domain.model import IngestedDocument
+from rag_core.ingestion.infrastructure.pipeline import ingest_file
 from rag_core.rag.infrastructure.config import load_settings
 from rag_core.rag.infrastructure.lvm_factory import resolve_lvm_ingest
 

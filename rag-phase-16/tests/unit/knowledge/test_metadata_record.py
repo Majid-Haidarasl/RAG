@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from rag_core.ingestion.application.pipeline import ingest_file
+from rag_core.ingestion.infrastructure.pipeline import ingest_file
 from rag_core.knowledge.application.lifecycle import KnowledgeLifecycleService
 from rag_core.knowledge.domain.metadata import MetadataRecord
+from rag_core.knowledge.infrastructure.memory import InMemoryKnowledgeItemRepository
 from tests.fixtures.ingestion.builders import write_sample_docx
 
 pytestmark = pytest.mark.ingestion
@@ -25,6 +26,6 @@ def test_lifecycle_uses_metadata_record(tmp_path: Path) -> None:
     doc = ingest_file(path, repo_root=REPO)
     wrapped = MetadataRecord.from_dict(doc.metadata)
     assert wrapped.get("id") == "AR-HR-005"
-    outcome = KnowledgeLifecycleService().ingest(doc)
+    outcome = KnowledgeLifecycleService(InMemoryKnowledgeItemRepository()).ingest(doc)
     assert outcome.action == "registered"
     assert outcome.document_id == "AR-HR-005"

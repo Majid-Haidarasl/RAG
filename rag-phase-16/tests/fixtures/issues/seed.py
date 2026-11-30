@@ -7,9 +7,9 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from rag_core.issues.application.services import load_issue_registry
 from rag_core.issues.domain.model import Issue
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
+from rag_core.issues.infrastructure.loading import load_issue_registry
 
 REPO = Path(__file__).resolve().parents[3]
 ISSUES_DIR = REPO / "data" / "issues"

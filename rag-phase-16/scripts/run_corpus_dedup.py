@@ -21,6 +21,8 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from rag_core.knowledge.infrastructure.memory import InMemoryKnowledgeItemRepository
+
 ROOT_CANDIDATE = Path(__file__).resolve().parents[1]
 _src = ROOT_CANDIDATE / "src"
 if _src.is_dir() and str(_src) not in sys.path:
@@ -29,8 +31,8 @@ if _src.is_dir() and str(_src) not in sys.path:
 from docx import Document
 
 from rag_core import __version__
-from rag_core.ingestion.application.pipeline import ingest_file
 from rag_core.ingestion.domain.model import IngestedDocument
+from rag_core.ingestion.infrastructure.pipeline import ingest_file
 from rag_core.knowledge.application.lifecycle import KnowledgeLifecycleService
 from rag_core.knowledge.domain.dedup import (
     DedupConfig,
@@ -328,7 +330,7 @@ def main() -> int:
     timings["ingest"] = time.perf_counter() - t
 
     t = time.perf_counter()
-    svc = KnowledgeLifecycleService()
+    svc = KnowledgeLifecycleService(InMemoryKnowledgeItemRepository())
     actions: Counter[str] = Counter()
     by_key: dict[tuple[str, str], Path] = {}
     for doc in official:

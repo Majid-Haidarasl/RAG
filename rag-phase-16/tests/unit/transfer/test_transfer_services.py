@@ -9,6 +9,7 @@ from rag_core.shared_kernel.errors import InvariantError, NotFoundError
 from rag_core.transfer.application.services import SuggestionService, TransferService
 from rag_core.transfer.domain.builder import TransferPackageBuilder
 from rag_core.transfer.domain.levels import RuleBook
+from rag_core.transfer.infrastructure.factories import suggestion_service
 from tests.fixtures.rag.fakes import FakeChat
 from tests.fixtures.transfer.samples import (
     CYCLE,
@@ -76,7 +77,7 @@ def test_suggestion_service_accepts_grounded_reply() -> None:
         }
     )
     chat = FakeChat(reply=reply)
-    s = SuggestionService(chat, CitedFactValidator()).suggest(
+    s = suggestion_service(chat, CitedFactValidator()).suggest(
         draft_for(team_hw(), "N-HW", 2), "en"
     )
     assert (
@@ -90,7 +91,7 @@ def test_suggestion_service_accepts_grounded_reply() -> None:
 
 def test_suggestion_service_reports_errors() -> None:
     d = draft_for(team_hw(), "N-HW", 2)
-    bad = SuggestionService(FakeChat(reply="not json"), CitedFactValidator()).suggest(
+    bad = suggestion_service(FakeChat(reply="not json"), CitedFactValidator()).suggest(
         d, "fa"
     )
     assert bad.status == "error" and "JSON" in bad.error
@@ -99,7 +100,7 @@ def test_suggestion_service_reports_errors() -> None:
         def generate(self, system, user):
             raise ConnectionError("down")
 
-    down = SuggestionService(Broken(), CitedFactValidator()).suggest(d, "en")
+    down = suggestion_service(Broken(), CitedFactValidator()).suggest(d, "en")
     assert down.status == "error" and down.error == "ConnectionError: down"
     with pytest.raises(InvariantError):
         SuggestionService(FakeChat(), CitedFactValidator()).suggest(d, "de")

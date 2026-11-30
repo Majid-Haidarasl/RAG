@@ -7,6 +7,7 @@ import yaml
 
 from rag_core.issues.application.services import IssueService
 from rag_core.issues.domain.comparison import MatchLabel
+from rag_core.issues.infrastructure.loading import issue_service_from_settings
 from rag_core.issues.infrastructure.memory import InMemoryIssueRepository
 from rag_core.issues.infrastructure.registry_json import issue_from_sample
 from rag_core.rag.infrastructure.config import load_settings, settings_from_dict
@@ -82,7 +83,7 @@ def test_service_decomposes_with_registry_owners() -> None:
 
 
 def test_from_settings_uses_yaml_comparison_thresholds(tmp_path: Path) -> None:
-    """Production path: IssueService.from_settings loads issues.comparison."""
+    """Production path: issue_service_from_settings loads issues.comparison."""
     shipped = yaml.safe_load((ROOT / "config" / "rag.yaml").read_text(encoding="utf-8"))
     shipped["issues"]["comparison"]["related_score"] = 0.99
     shipped["issues"]["comparison"]["duplicate_score"] = 0.99
@@ -90,7 +91,7 @@ def test_from_settings_uses_yaml_comparison_thresholds(tmp_path: Path) -> None:
     path = tmp_path / "rag.yaml"
     path.write_text(yaml.safe_dump(shipped), encoding="utf-8")
     settings = load_settings(path)
-    svc = IssueService.from_settings(
+    svc = issue_service_from_settings(
         InMemoryIssueRepository(seed_issues()), org_directory(), settings
     )
     # Sample that is RELATED under shipped thresholds becomes NEW when floors are high.
@@ -101,7 +102,7 @@ def test_from_settings_uses_yaml_comparison_thresholds(tmp_path: Path) -> None:
 
 def test_from_settings_matches_shipped_rag_yaml() -> None:
     settings = load_settings(ROOT / "config" / "rag.yaml")
-    svc = IssueService.from_settings(
+    svc = issue_service_from_settings(
         InMemoryIssueRepository(seed_issues()), org_directory(), settings
     )
     assert svc.comparator.config.duplicate_score == 0.60

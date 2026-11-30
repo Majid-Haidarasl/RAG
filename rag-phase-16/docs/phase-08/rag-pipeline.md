@@ -8,7 +8,7 @@ Kit version 0.8.0. Phase 8 turns the Phase 4 chunks, the Phase 5 lifecycle and d
 |---|---|
 | embedding adapter | `rag/infrastructure/ollama.py` (`OllamaClient`, `OllamaEmbedder`, `OllamaChatModel`) |
 | index | `rag/domain/lexical.py` (BM25), `rag/domain/vector.py` (cosine), `rag/infrastructure/sqlite_store.py` (persistent index) |
-| index build | `rag/application/indexing.py` (`records_from_lifecycle`, `mark_exact_duplicates`, `IndexBuilder`, `build_retriever`), `rag/application/corpus.py` |
+| index build | `rag/application/indexing.py` (`records_from_lifecycle`, `mark_exact_duplicates`, `IndexBuilder`, `build_retriever`), `rag/infrastructure/corpus.py` (re-exported from `rag/application/corpus.py` for rag-app) |
 | retriever | `rag/domain/retriever.py` (`HybridRetriever`), `rag/domain/fusion.py` (RRF) |
 | context assembler | `rag/domain/context.py` (`ContextAssembler`) |
 | scope port | `rag/domain/ports.py` (`ScopePort`), ACL `rag/infrastructure/scope_acl.py` (`HierarchyScope`) |

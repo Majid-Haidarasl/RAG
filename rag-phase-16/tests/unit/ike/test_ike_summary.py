@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from rag_core.ike.application.services import IkeService, IkeSummaryService
+from rag_core.ike.application.services import IkeService
 from rag_core.ike.domain.summary import digest, facts_lines, summary_prompt
+from rag_core.ike.infrastructure.factories import ike_summary_service
 from rag_core.ike.infrastructure.prompt_yaml import load_ike_summary_prompts
 from rag_core.qa.domain.fact_check import CitedFactValidator
 from rag_core.shared_kernel.errors import InvariantError
@@ -62,7 +63,7 @@ def test_facts_lines() -> None:
 def test_template_summaries_are_grounded_and_cover_every_subissue(
     language: str,
 ) -> None:
-    summary = IkeSummaryService(CitedFactValidator()).template(
+    summary = ike_summary_service(CitedFactValidator()).template(
         sample_issue(), _graph(), NAMES, language
     )
     assert summary.source == "template" and summary.language == language
@@ -73,7 +74,7 @@ def test_template_summaries_are_grounded_and_cover_every_subissue(
 
 def test_persian_template_uses_persian_names_and_statuses() -> None:
     text = (
-        IkeSummaryService(CitedFactValidator())
+        ike_summary_service(CitedFactValidator())
         .template(sample_issue(), _graph(), NAMES, "fa")
         .text
     )
@@ -95,7 +96,7 @@ def test_llm_summary_grounded() -> None:
         "AR-ISS-050/WIN waits for AR-ISS-050/HW; AR-ISS-050/WEB has no lead and lacks AR-RFP-025."
     )
     chat = FakeChat(reply=reply)
-    summary = IkeSummaryService(CitedFactValidator(), chat).generate(
+    summary = ike_summary_service(CitedFactValidator(), chat).generate(
         sample_issue(), _graph(), NAMES, "en"
     )
     assert (
@@ -109,7 +110,7 @@ def test_llm_summary_grounded() -> None:
 
 def test_llm_summary_with_invented_facts_is_not_grounded() -> None:
     chat = FakeChat(reply="AR-ISS-050/HW needs 12 more days and AR-HW-099.")
-    summary = IkeSummaryService(CitedFactValidator(), chat).generate(
+    summary = ike_summary_service(CitedFactValidator(), chat).generate(
         sample_issue(), _graph(), NAMES, "fa"
     )
     assert not summary.check.grounded
@@ -121,7 +122,7 @@ def test_llm_summary_with_invented_facts_is_not_grounded() -> None:
 
 
 def test_llm_summary_needs_a_chat_model_and_a_known_language() -> None:
-    service = IkeSummaryService(CitedFactValidator())
+    service = ike_summary_service(CitedFactValidator())
     with pytest.raises(InvariantError, match="chat model"):
         service.generate(sample_issue(), _graph(), NAMES, "en")
     with pytest.raises(InvariantError, match="language"):

@@ -19,7 +19,7 @@ Phase 3 **`rag_core.hierarchy`** bounded context whose aggregate root is
 | leaf boundary / escalation | `hierarchy.domain.scope.leaf_boundary`, `route_question` |
 | registry validator | `hierarchy.domain.validation.RegistryValidator` |
 | CSV loader | `hierarchy.infrastructure.registry_csv.CsvRegistryLoader` |
-| use cases | `hierarchy.application.workflows` (`load_and_validate`, `HierarchyWorkflowService`, `coverage`, `scope_sizes`) |
+| use cases | `hierarchy.application.workflows` (`validate_registry`, `HierarchyWorkflowService`, `coverage`, `scope_sizes`); CSV loading `hierarchy.infrastructure.loading.load_and_validate` |
 
 ## 2. The ArmanRayan tree (21 nodes, L0–L4)
 

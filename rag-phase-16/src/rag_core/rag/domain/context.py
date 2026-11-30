@@ -14,10 +14,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from rag_core.ingestion.application.chunking import estimate_tokens
 from rag_core.rag.domain.records import SourceRef
 from rag_core.rag.domain.retriever import Hit
 from rag_core.shared_kernel.errors import InvariantError
+from rag_core.shared_kernel.tokens import estimate_tokens
 
 TRUNCATION_MARK = " […]"
 

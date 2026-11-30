@@ -45,7 +45,7 @@ Everything that talks to the outside world — Ollama, the filesystem, a future 
 | Infrastructure | Domain ports it implements; local OS and localhost Ollama | Other contexts' internals; the public internet |
 | Interfaces | Application services | Domain internals, adapters |
 
-**Dependency rule.** Source-code dependencies point inward: `interfaces → application → domain ← infrastructure`. A domain module that imports `rag_core.*.infrastructure` or `ollama` is a defect. Unit tests enforce behaviour, not import lints, but reviewers should treat such an import as a failed review.
+**Dependency rule.** Source-code dependencies point inward: `interfaces → application → domain ← infrastructure`. A domain module that imports `rag_core.*.application`, `rag_core.*.infrastructure` or `ollama` is a defect, and so is an application module that imports `rag_core.*.infrastructure`. `tests/unit/hardening/test_no_domain_infra_imports.py` enforces both rules with an AST scan. File loaders and default wiring (`load_and_validate`, `load_issue_registry`, `load_executor_registry`, `issue_service_from_settings`, `ingest_file`, `build_corpus_records`, `ike_summary_service`, `suggestion_service`, `CsvDeliveryLog`) live in each context's `infrastructure/` package; application services take ports (`RegistrySource`, `IssueRecordSource`, `ExecutorRecordSource`, repositories, `TransferStorePort`, `DeliveryLogPort`, prompt sets). The one allow-listed exception is `rag/application/corpus.py`, a pure re-export kept so `rag-app/api` keeps its import path.
 
 ## 3. Package layout
 

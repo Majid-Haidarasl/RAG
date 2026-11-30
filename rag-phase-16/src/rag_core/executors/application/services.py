@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from pathlib import Path
+from typing import Protocol
 
 from rag_core.executors.domain.matching import (
     ExecutorMatcher,
@@ -14,12 +14,11 @@ from rag_core.executors.domain.matching import (
 )
 from rag_core.executors.domain.model import Executor
 from rag_core.executors.domain.ports import TeamDirectory
+from rag_core.executors.domain.repositories import ExecutorRepository
 from rag_core.executors.domain.validation import (
     ExecutorRegistryValidator,
     ExecutorValidationReport,
 )
-from rag_core.executors.infrastructure.memory import InMemoryExecutorRepository
-from rag_core.executors.infrastructure.registry_json import JsonExecutorRegistry
 from rag_core.shared_kernel.errors import NotFoundError
 
 
@@ -29,21 +28,20 @@ def corpus_document_ids() -> set[str]:
     return set(CATALOG)
 
 
-@dataclass
-class LoadedExecutors:
-    executors: list[Executor]
-    report: ExecutorValidationReport
+class ExecutorRecordSource(Protocol):
+    """Port: raw executor records and the loader that turns clean ones into aggregates."""
 
-    def repository(self) -> InMemoryExecutorRepository:
-        return InMemoryExecutorRepository(self.executors)
+    def records(self) -> list[dict]: ...
+    def load(self, records: list[dict]) -> list[Executor]: ...
 
 
-def load_executor_registry(directory: Path, teams: TeamDirectory) -> LoadedExecutors:
+def validate_executor_records(
+    source: ExecutorRecordSource, teams: TeamDirectory
+) -> tuple[list[Executor], ExecutorValidationReport]:
     """Validate raw records first; only a clean registry becomes aggregates."""
-    registry = JsonExecutorRegistry(directory)
-    records = registry.records()
+    records = source.records()
     report = ExecutorRegistryValidator(teams, corpus_document_ids()).validate(records)
-    return LoadedExecutors(registry.load(records) if report.ok else [], report)
+    return (source.load(records) if report.ok else []), report
 
 
 @dataclass(frozen=True)
@@ -103,7 +101,7 @@ class ExecutorLoad:
 class ExecutorMatchingService:
     def __init__(
         self,
-        repository: InMemoryExecutorRepository,
+        repository: ExecutorRepository,
         matcher: ExecutorMatcher | None = None,
     ) -> None:
         self.repo = repository

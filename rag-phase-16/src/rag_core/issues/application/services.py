@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from typing import Protocol
 
 from rag_core.issues.domain.comparison import (
     ComparisonConfig,
@@ -14,15 +14,10 @@ from rag_core.issues.domain.comparison import (
 from rag_core.issues.domain.decomposition import RuleBasedDecomposer, SubIssueDraft
 from rag_core.issues.domain.model import Issue, RelativePosition
 from rag_core.issues.domain.ports import IssueDecomposer, OrgDirectory
+from rag_core.issues.domain.repositories import IssueRepository
 from rag_core.issues.domain.validation import (
     IssueRegistryValidator,
     IssueValidationReport,
-)
-from rag_core.issues.infrastructure.memory import InMemoryIssueRepository
-from rag_core.issues.infrastructure.registry_json import JsonIssueRegistry
-from rag_core.rag.infrastructure.config import (
-    RagSettings,
-    comparison_config_from_settings,
 )
 from rag_core.shared_kernel.errors import InvariantError
 from rag_core.shared_kernel.events import DomainEvent
@@ -41,13 +36,20 @@ class LoadedIssues:
     samples: list[dict]
 
 
-def load_issue_registry(directory: Path, org: OrgDirectory) -> LoadedIssues:
+class IssueRecordSource(Protocol):
+    """Port: raw issue records, the loader for clean records, and sample requests."""
+
+    def records(self) -> list[dict]: ...
+    def load(self, records: list[dict]) -> list[Issue]: ...
+    def samples(self) -> list[dict]: ...
+
+
+def validate_issue_records(source: IssueRecordSource, org: OrgDirectory) -> LoadedIssues:
     """Validate raw records first; only a clean registry becomes aggregates."""
-    registry = JsonIssueRegistry(directory)
-    records = registry.records()
+    records = source.records()
     report = IssueRegistryValidator(org, corpus_document_ids()).validate(records)
-    issues = registry.load(records) if report.ok else []
-    return LoadedIssues(issues, report, registry.samples())
+    issues = source.load(records) if report.ok else []
+    return LoadedIssues(issues, report, source.samples())
 
 
 @dataclass
@@ -61,7 +63,7 @@ class IntakeOutcome:
 class IssueService:
     def __init__(
         self,
-        repository: InMemoryIssueRepository,
+        repository: IssueRepository,
         directory: OrgDirectory,
         comparator: IssueComparator | None = None,
         decomposer: IssueDecomposer | None = None,
@@ -73,21 +75,19 @@ class IssueService:
         self.events: list[DomainEvent] = []
 
     @classmethod
-    def from_settings(
+    def with_comparison(
         cls,
-        repository: InMemoryIssueRepository,
+        repository: IssueRepository,
         directory: OrgDirectory,
-        settings: RagSettings,
+        comparison: ComparisonConfig,
         *,
         decomposer: IssueDecomposer | None = None,
-        comparison: ComparisonConfig | None = None,
     ) -> IssueService:
-        """Build with ``issues.comparison`` from ``config/rag.yaml`` (via settings)."""
-        config = comparison or comparison_config_from_settings(settings)
+        """Build with an explicit comparison config (e.g. ``issues.comparison``)."""
         return cls(
             repository,
             directory,
-            comparator=IssueComparator(config),
+            comparator=IssueComparator(comparison),
             decomposer=decomposer,
         )
 

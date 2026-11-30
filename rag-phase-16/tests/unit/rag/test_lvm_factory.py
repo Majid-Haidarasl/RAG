@@ -111,7 +111,7 @@ def test_disabled_wiring_does_not_call_lvm(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Disabled factory result must not invoke ``LvmPort.read`` during ingest."""
-    from rag_core.ingestion.application.pipeline import ingest_file
+    from rag_core.ingestion.infrastructure.pipeline import ingest_file
     from tests.fixtures.ingestion.builders import write_scanned_pdf
 
     path = write_scanned_pdf(tmp_path / "en" / "AR-SW-022-scan.pdf")
@@ -122,7 +122,7 @@ def test_disabled_wiring_does_not_call_lvm(
     # Even if a port is present, enabled=False must skip it (factory leaves lvm=None).
     assert wiring.lvm is None
     monkeypatch.setattr(
-        "rag_core.ingestion.application.pipeline.render_pdf_page_png",
+        "rag_core.ingestion.infrastructure.pipeline.render_pdf_page_png",
         lambda *_a, **_k: b"png",
     )
     doc = ingest_file(

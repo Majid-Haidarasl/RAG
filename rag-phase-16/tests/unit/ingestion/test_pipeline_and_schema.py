@@ -4,9 +4,9 @@ import jsonschema
 import pytest
 
 from rag_core.ingestion.application.metadata import load_schema, validate_metadata
-from rag_core.ingestion.application.pipeline import ingest_file
 from rag_core.ingestion.domain.errors import UnsupportedFormatError
 from rag_core.ingestion.infrastructure.dispatcher import CompositeDocumentParser
+from rag_core.ingestion.infrastructure.pipeline import ingest_file
 from tests.fixtures.ingestion.builders import write_sample_docx, write_scanned_pdf
 
 pytestmark = pytest.mark.ingestion

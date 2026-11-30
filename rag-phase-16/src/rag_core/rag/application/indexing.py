@@ -23,11 +23,11 @@ from rag_core.ingestion.domain.catalog import lookup
 from rag_core.ingestion.domain.model import IngestedDocument, TextChunk
 from rag_core.knowledge.domain.model import KnowledgeItem, VersionStatus
 from rag_core.rag.domain.lexical import Bm25Index
+from rag_core.rag.domain.memory_store import InMemoryChunkStore
 from rag_core.rag.domain.ports import EmbeddingPort, ScopePort
 from rag_core.rag.domain.records import ChunkRecord, record_key
 from rag_core.rag.domain.retriever import HybridRetriever, RetrievalConfig
 from rag_core.rag.domain.vector import InMemoryVectorIndex
-from rag_core.rag.infrastructure.memory import InMemoryChunkStore
 
 
 def _anchor_fields(chunk: TextChunk | None) -> dict[str, int | None]:

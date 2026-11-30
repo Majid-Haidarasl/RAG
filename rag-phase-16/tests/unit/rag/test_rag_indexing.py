@@ -12,6 +12,7 @@ from rag_core.ingestion.domain.model import (
     TextChunk,
 )
 from rag_core.knowledge.application.lifecycle import KnowledgeLifecycleService
+from rag_core.knowledge.infrastructure.memory import InMemoryKnowledgeItemRepository
 from rag_core.rag.application.indexing import (
     IndexBuilder,
     build_retriever,
@@ -56,7 +57,7 @@ def doc(doc_id: str, lang: str, sha: str, texts: list[str]) -> IngestedDocument:
 
 
 def lifecycle_with_update() -> tuple[KnowledgeLifecycleService, list[IngestedDocument]]:
-    svc = KnowledgeLifecycleService()
+    svc = KnowledgeLifecycleService(InMemoryKnowledgeItemRepository())
     v1 = doc(
         "AR-HW-012", "fa", "sha-1", ["تعمیر سطح ۱ ظرف سه روز کاری.", "قطعات انبار."]
     )

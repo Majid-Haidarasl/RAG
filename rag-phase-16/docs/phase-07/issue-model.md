@@ -15,7 +15,7 @@ Issue #7 lists `src/issues/…`. Following the earlier phases, the code is in th
 | ports | `issues/domain/ports.py` (`OrgDirectory`, `TextEmbedder`, `IssueDecomposer`) |
 | hierarchy ACL | `issues/infrastructure/hierarchy_acl.py` (`HierarchyOrgDirectory`) |
 | registry | `issues/domain/validation.py`, `issues/infrastructure/registry_json.py`, `data/issues/` |
-| use cases | `issues/application/services.py` (`IssueService`, `load_issue_registry`) |
+| use cases | `issues/application/services.py` (`IssueService`, `validate_issue_records`); JSON loading and settings wiring `issues/infrastructure/loading.py` (`load_issue_registry`, `issue_service_from_settings`) |
 | tests | `tests/unit/issues/` |
 
 The issues context **never imports the hierarchy aggregate**. Its domain asks the `OrgDirectory` port for node facts: does the node exist, its layer, depth and path, the lowest common ancestor, and an escalation route. The only adapter is `HierarchyOrgDirectory`, which translates the Phase 6 `Organization` and reuses Phase 6 `route_question`.
