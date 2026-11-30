@@ -14,7 +14,7 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
   layers no longer import infrastructure prompt loaders.
 - `QaAnswer.related` is now a `RelatedRefs` object (documents, issues, executors)
   with IKE-backed issue and executor ids; readers accept the legacy list shape.
-- Reference run: 1840 core tests passed; 33 api tests passed.
+- Reference run: about 1840 core tests and 46 api tests; a few may be skipped depending on the machine.
 
 ## [1.0.0] — 1405-09-03, Phase 16, release
 
@@ -28,7 +28,8 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 - New documents: `README.md`, `docs/user-guide.md`, `docs/final-report.md`, `docs/technical/`,
   `docs/phase-16/final-checklist.md`, `eval/evidence/`, `presentation/`, `training/`.
 - Install guide for Ubuntu and Windows 11 (WSL 2).
-- Final run: 1715 tests passed, line coverage 96.3 %, branch coverage 89.8 %, every phase PASS; tag `v1.0`.
+- Final run: line coverage 96.3 %, branch coverage 89.8 %, every phase PASS; tag `v1.0`.
+  Current suite size is about 1840 core tests and 46 api tests; a few may be skipped depending on the machine.
 - Presentation redesigned after the release: 15 slides edited in PowerPoint (font B Nazanin);
   `presentation/build_slides.js` keeps the earlier 12-slide draft. The deck check now allows 10-15 slides.
 - Cleaner output: every summary block now starts with `======== PHASE N SUMMARY ========`;
