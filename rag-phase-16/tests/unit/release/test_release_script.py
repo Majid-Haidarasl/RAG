@@ -82,7 +82,7 @@ def test_script_offline_checks_pass(tmp_path: Path) -> None:
     ) in out
     assert "changelog: versions=14 newest=1.0.0 problems=0" in out
     assert (
-        "checklist: deliverables=80 done=63 external=13 run=3 planned=1 phases=16 problems=0"
+        "checklist: deliverables=80 done=64 external=12 run=3 planned=1 phases=16 problems=0"
         in out
     )
     assert (

@@ -242,7 +242,7 @@ Invariants:
 | Domain service | `PromptAssembler` | `string.Template` substitution; citations injected |
 | Ports | `EmbeddingPort`, `LlmPort`, `LvmPort`, `PromptRegistry`, `ModelRegistryPort` | |
 | Event | `PromptVersionPublished` | |
-| Default data | `PHASE2_BASELINE` | bge-m3 dim 1024; qwen3:8b; qwen2.5vl:3b |
+| Default data | kit `config/model-registry.yaml` (production); `PHASE2_BASELINE` (I/O-free fallback) | bge-m3 dim 1024; qwen3:8b; qwen2.5vl:3b |
 
 Invariants:
 

@@ -87,7 +87,7 @@ These match the Phase 2 contract (`model-usage-guide.md` section 6):
 | `LlmPort` | `complete(prompt_id, version, variables, schema?, think?) -> LlmResult` | `OllamaLlmAdapter` → `/api/chat`, model `qwen3:8b`. Defaults: `think=false`, `temperature=0.2`, `num_ctx=8192`, JSON schema `format` for structured tasks. Think-mode retry only for the FA-18 pattern (abstention despite a high-scoring hit). `strip_think()` stays in the adapter. Decomposition never uses think-on. | `FakeLlm` (scripted by prompt id) |
 | `LvmPort` | `read(image, task_prompt) -> LvmResult` | `OllamaLvmAdapter`, model `qwen2.5vl:3b`, loaded on demand and unloaded (`keep_alive: 0`). Do not co-reside with embedding+LLM on a 12 GB GPU. | `FakeLvm` |
 | `PromptRegistry` | `get` / `save` | YAML/JSON registry (Phase 2 `config/prompt-registry.json` is the seed) | `InMemoryPromptRegistry` |
-| `ModelRegistryPort` | `get` / `list_baseline` | YAML registry 0.3.0 | `InMemoryModelRegistry` seeded with the three selected models |
+| `ModelRegistryPort` | `get` / `list_baseline` | kit `config/model-registry.yaml` 0.3.0 (soft-fail to `PHASE2_BASELINE`) | `InMemoryModelRegistry` (path loads YAML; no path uses `PHASE2_BASELINE`) |
 
 Domain and application code refer to models by registry id (`emb-bge-m3`, `llm-qwen3-8b`, `lvm-qwen2.5vl-3b`), never by a hard-coded Ollama name. The adapter reads the name from the registry.
 
@@ -131,7 +131,7 @@ Phase 3 ships one thin service, `RegisterHierarchyService` (UC-01), to show the 
 |---|---|---|
 | Ten contexts, English terms as class names | glossary, contexts draft | package and type names |
 | Unit tests only; deterministic fakes | unit-test-policy.md | `tests/fakes`, no I/O |
-| bge-m3, qwen3:8b, qwen2.5vl:3b on demand | model-registry.yaml 0.3.0 | `PHASE2_BASELINE` and model ports |
+| bge-m3, qwen3:8b, qwen2.5vl:3b on demand | kit `config/model-registry.yaml` 0.3.0 (from rag-phase-02) | YAML loader + `PHASE2_BASELINE` fallback; model ports |
 | Think off by default; schema-mode decomposition | model-usage-guide.md | adapter contract in §4.1 |
 | Names, IDs, numbers checked in code against the source | Phase 2 conditions | `fact-validator-design.md` |
 | L4 library may report to `N-CEO` (Q3, assumed yes) | domain-discovery Q3, node registry | `Organization` parent-child rule |

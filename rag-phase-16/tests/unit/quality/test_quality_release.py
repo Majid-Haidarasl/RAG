@@ -207,7 +207,7 @@ def test_script_passes_with_coverage_and_a_phase14_pass(tmp_path: Path) -> None:
         in out
     )
     assert (
-        "checklist: deliverables=80 done=63 external=13 run=3 planned=1 phases=16 problems=0"
+        "checklist: deliverables=80 done=64 external=12 run=3 planned=1 phases=16 problems=0"
         in out
     )
     assert "precheck_offline: cases=42 " in out and " false_flags=0 " in out

@@ -66,7 +66,10 @@ def resolve_lvm_ingest(
             retries=settings.ollama.retries,
         )
         names = ollama.model_names(timeout=max(5.0, settings.ollama.connect_timeout_s))
-        entry = InMemoryModelRegistry().get(cfg.model_id)
+        registry = InMemoryModelRegistry(
+            path=Path(repo_root) / "config" / "model-registry.yaml"
+        )
+        entry = registry.get(cfg.model_id)
         ollama_name = entry.ollama_name
         if not OllamaClient.has_model(names, ollama_name):
             logger.warning(

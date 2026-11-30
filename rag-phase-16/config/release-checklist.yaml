@@ -19,7 +19,7 @@ phases:
       - {spec: "docs/phase-02/offline-model-baseline.md", status: external, note: "repository folder rag-phase-02"}
       - {spec: "docs/phase-02/model-usage-guide.md", status: external, note: "repository folder rag-phase-02"}
       - {spec: "docs/phase-02/prompt-test-plan.md", status: external, note: "repository folder rag-phase-02"}
-      - {spec: "config/model-registry.yaml", status: external, note: "repository folder rag-phase-02; the kit's model settings live in config/rag.yaml and config/judge.yaml"}
+      - {spec: "config/model-registry.yaml", status: done, paths: [config/model-registry.yaml], note: "measured source rag-phase-02 registry 0.3.0 (verbatim copy); other phase-2 items stay external in rag-phase-02; runtime embed/chat names still config/rag.yaml and config/judge.yaml"}
       - {spec: "experiments/phase-02/ (sample prompt runs + results)", status: external, note: "repository folder rag-phase-02"}
   - phase: 3
     deliverables:

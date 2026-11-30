@@ -5,6 +5,11 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Ship `config/model-registry.yaml` 0.3.0 (verbatim from rag-phase-02). Production
+  `InMemoryModelRegistry(path=...)` soft-loads it (`lvm_factory`); missing or
+  invalid file warns once and falls back to `PHASE2_BASELINE`. Checklist marks
+  the kit path `done` (done=64 / external=12; phase 2 `done`; other phase-2
+  items remain external in rag-phase-02).
 - Issue comparison thresholds and score mix live under `issues.comparison` in
   `config/rag.yaml` (loaded into `ComparisonConfig`); domain constants remain
   fallback defaults. Transfer detail rules load from

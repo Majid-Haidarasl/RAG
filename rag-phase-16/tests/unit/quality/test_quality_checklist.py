@@ -127,12 +127,12 @@ def test_shipped_checklist_is_complete() -> None:
     q = load_quality_settings(ROOT / "config" / "quality.yaml")
     items = load_deliverables(ROOT / q.release.checklist)
     assert checklist_problems(items, lambda p: (ROOT / p).exists()) == []
-    assert status_counts(items) == {"done": 63, "external": 13, "run": 3, "planned": 1}
+    assert status_counts(items) == {"done": 64, "external": 12, "run": 3, "planned": 1}
     phases = by_phase(items)
     assert list(phases) == list(range(1, 17))
     assert [phase_status(phases[p]) for p in (1, 2, 15, 16)] == [
         "done",
-        "external",
+        "done",
         "done",
         "partial",
     ]
