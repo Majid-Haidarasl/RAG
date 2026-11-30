@@ -66,7 +66,7 @@ def layer_from_row(row: dict[str, str]) -> Layer:
         name_en=row["layer_name_en"].strip(),
         name_fa=row["layer_name_fa"].strip(),
         role=row.get("layer_role", ""),
-        min_judge_score=_int_or_none(row.get("min_judge_score", "")) or 0,
+        min_judge_score=_int_or_none(row.get("min_judge_score", "")),
         max_package_words=_int_or_none(row.get("max_package_words", "")),
         default_detail_level=row.get("default_detail_level_received", "").strip(),
         knowledge_needed_from_children=row.get("knowledge_needed_from_children", ""),

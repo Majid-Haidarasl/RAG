@@ -147,6 +147,7 @@ class TransferPackageBuilder:
         received: list[Any] | tuple[Any, ...] = (),
         *,
         expected_children: int = 0,
+        min_judge_score: int | None = None,
     ) -> PackageDraft:
         if target_node == sender.node_id:
             raise InvariantError("a node cannot send a package to itself")
@@ -206,7 +207,7 @@ class TransferPackageBuilder:
         package = TransferPackage.assemble(
             source_node=NodeIdentifier(sender.node_id),
             target_node=NodeIdentifier(target_node),
-            rules=rule.ruleset(),
+            rules=rule.ruleset(min_judge_score=min_judge_score),
             fields=rendered.fields,
             citations=[_citation(c) for c in citations],
         )

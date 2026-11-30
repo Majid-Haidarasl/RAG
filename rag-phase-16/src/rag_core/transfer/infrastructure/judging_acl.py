@@ -5,16 +5,21 @@ the FACTS block is the only source, the item ids must appear, a lead must sit
 next to its own item, the knowledge gaps should be named. The rule judge works
 offline; ``CombinedPackageJudge`` asks the rule judge and the LLM judge and
 accepts only when both accept (the Phase 10 combined rule).
+
+Acceptance uses the package ``TransferRuleSet.min_judge_score`` (receiving
+layer registry value, or rubric ``accept_total`` when blank).
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from rag_core.judging.application.services import judge_all
 from rag_core.judging.domain.cases import Expectation, JudgeCase, SourceBlock
 from rag_core.judging.domain.results import JudgeResult
 from rag_core.judging.domain.rubric import OutputKind
+from rag_core.judging.domain.threshold import AcceptancePolicy, Decision
 from rag_core.transfer.domain.builder import PackageDraft
 from rag_core.transfer.domain.review import JudgeVerdict
 
@@ -76,6 +81,25 @@ def verdict_from(result: JudgeResult, language: str) -> JudgeVerdict:
     )
 
 
+def apply_package_min_judge_score(
+    result: JudgeResult, threshold: int, rubric: Any | None
+) -> JudgeResult:
+    """Re-apply acceptance with the package / layer ``min_judge_score``."""
+    if rubric is None or result.outcome.decision is Decision.ERROR:
+        return result
+    if getattr(rubric, "accept_total", None) == threshold:
+        return result
+    hard = tuple(
+        reason.removeprefix("hard:")
+        for reason in result.outcome.reasons
+        if reason.startswith("hard:")
+    )
+    outcome = AcceptancePolicy(replace(rubric, accept_total=threshold)).decide(
+        result.scores, hard_failures=hard
+    )
+    return replace(result, outcome=outcome)
+
+
 class CaseJudgeAdapter:
     """Wraps one Phase 10 judge (rule or LLM) as a ``PackageJudgePort``."""
 
@@ -92,6 +116,11 @@ class CaseJudgeAdapter:
         result = judge_all(
             self.judge, [package_case(draft, language, text, origin=origin)]
         )[0]
+        result = apply_package_min_judge_score(
+            result,
+            draft.package.min_judge_score,
+            getattr(self.judge, "rubric", None),
+        )
         self.results.append(result)
         return [verdict_from(result, language)]
 

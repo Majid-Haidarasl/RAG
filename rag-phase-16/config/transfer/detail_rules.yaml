@@ -1,0 +1,64 @@
+# Transfer detail-level rules by receiving layer (AR-TRN-026).
+# Soft-fail: if this file is missing or invalid, built-in DEFAULT_RULES are used.
+# Numbers must match rag_core.transfer.domain.levels.DEFAULT_RULES.
+rules:
+  - level: executive
+    receiving_layer: 0
+    max_items: 3
+    max_words: 400
+    aggregation: by_issue
+    include_closed: false
+    show_people: false
+    show_collaborators: false
+    show_documents: false
+    max_documents_per_item: 0
+    show_gaps: count
+    show_capacity: none
+    show_dependencies: false
+    citation_level: document
+    required_fields:
+      - risks
+      - decisions_requested
+      - source_references
+  - level: managerial
+    receiving_layer: 1
+    max_items: 6
+    max_words: 800
+    aggregation: by_issue
+    include_closed: false
+    show_people: true
+    show_collaborators: false
+    show_documents: false
+    max_documents_per_item: 0
+    show_gaps: list
+    show_capacity: counts
+    show_dependencies: true
+    citation_level: document
+  - level: technical_summary
+    receiving_layer: 2
+    max_items: 8
+    max_words: 1500
+    aggregation: items
+    include_closed: true
+    show_people: true
+    show_collaborators: true
+    show_documents: true
+    max_documents_per_item: 3
+    show_gaps: per_item
+    show_capacity: per_person
+    show_dependencies: true
+    citation_level: "document + section"
+  - level: detailed_technical
+    receiving_layer: 3
+    max_items: 12
+    max_words: 3000
+    aggregation: items
+    include_closed: true
+    show_people: true
+    show_collaborators: true
+    show_documents: true
+    max_documents_per_item: 6
+    show_gaps: per_item
+    show_capacity: per_person
+    show_dependencies: true
+    citation_level: "document + section + chunk"

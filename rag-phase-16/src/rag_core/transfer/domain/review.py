@@ -5,8 +5,9 @@
   the English text must occur in the package facts.
 * Judge — any ``PackageJudgePort``: the Phase 10 rule judge offline; the rule
   judge **and** qwen3:8b together (combined judge) when Ollama is used.
-  The acceptance threshold is the Phase 10 one: 18/20 and every criterion at
-  or above its minimum.
+  The acceptance threshold is the package ``min_judge_score`` (receiving layer
+  registry value, or the Phase 10 rubric ``accept_total`` when blank) and every
+  criterion at or above its minimum.
 
 Only accepted packages are passed upward by the cycle processor; rejected
 packages are still stored, so the reason stays visible.

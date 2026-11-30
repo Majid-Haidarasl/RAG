@@ -23,7 +23,11 @@ from rag_core.shared_kernel.identifiers import NodeIdentifier
 from rag_core.transfer.domain.builder import PackageDraft, TransferPackageBuilder
 from rag_core.transfer.domain.delivery import DeliveryResult, score_from_payload
 from rag_core.transfer.domain.items import NodeKnowledge
-from rag_core.transfer.domain.levels import RuleBook
+from rag_core.transfer.domain.levels import (
+    DEFAULT_MIN_JUDGE_SCORE,
+    RuleBook,
+    resolve_min_judge_score,
+)
 from rag_core.transfer.domain.prompts import TransferPromptSet
 from rag_core.transfer.domain.review import (
     BuiltPackage,
@@ -59,15 +63,27 @@ class TransferService:
         rules: RuleBook,
         builder: TransferPackageBuilder,
         reviewer: PackageReviewer,
+        *,
+        layer_min_judge: Mapping[int, int | None] | None = None,
+        default_min_judge: int = DEFAULT_MIN_JUDGE_SCORE,
     ) -> None:
         self.knowledge = dict(knowledge)
         self.rules = rules
         self.builder = builder
         self.reviewer = reviewer
+        self.layer_min_judge = dict(layer_min_judge or {})
+        self.default_min_judge = default_min_judge
 
     def knowledge_of(self, node_id: str, layer: int) -> NodeKnowledge:
         found = self.knowledge.get(node_id)
         return found if found is not None else NodeKnowledge(node_id, layer, node_id)
+
+    def _min_judge_for_layer(self, layer: int) -> int:
+        if layer in self.layer_min_judge:
+            return resolve_min_judge_score(
+                self.layer_min_judge[layer], self.default_min_judge
+            )
+        return self.default_min_judge
 
     def draft(
         self,
@@ -85,6 +101,7 @@ class TransferService:
             rule,
             received,
             expected_children=expected_children,
+            min_judge_score=self._min_judge_for_layer(step.target_layer),
         )
 
     def transfer(

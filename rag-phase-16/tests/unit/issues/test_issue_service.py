@@ -1,16 +1,22 @@
 """IssueService: intake with comparison, registration and decomposition."""
 
+from pathlib import Path
+
 import pytest
+import yaml
 
 from rag_core.issues.application.services import IssueService
 from rag_core.issues.domain.comparison import MatchLabel
 from rag_core.issues.infrastructure.memory import InMemoryIssueRepository
 from rag_core.issues.infrastructure.registry_json import issue_from_sample
+from rag_core.rag.infrastructure.config import load_settings, settings_from_dict
 from rag_core.shared_kernel.errors import InvariantError, NotFoundError
 from rag_core.shared_kernel.identifiers import IssueId
 from tests.fixtures.issues.seed import org_directory, samples, seed_issues
 
 pytestmark = [pytest.mark.issues, pytest.mark.issue_model]
+
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def _service() -> IssueService:
@@ -73,3 +79,30 @@ def test_service_decomposes_with_registry_owners() -> None:
         "N-ADM-LEG",
     ]
     assert svc.position(issue).escalation_target == "N-CEO"
+
+
+def test_from_settings_uses_yaml_comparison_thresholds(tmp_path: Path) -> None:
+    """Production path: IssueService.from_settings loads issues.comparison."""
+    shipped = yaml.safe_load((ROOT / "config" / "rag.yaml").read_text(encoding="utf-8"))
+    shipped["issues"]["comparison"]["related_score"] = 0.99
+    shipped["issues"]["comparison"]["duplicate_score"] = 0.99
+    shipped["issues"]["comparison"]["duplicate_min_text"] = 0.99
+    path = tmp_path / "rag.yaml"
+    path.write_text(yaml.safe_dump(shipped), encoding="utf-8")
+    settings = load_settings(path)
+    svc = IssueService.from_settings(
+        InMemoryIssueRepository(seed_issues()), org_directory(), settings
+    )
+    # Sample that is RELATED under shipped thresholds becomes NEW when floors are high.
+    out = svc.intake(issue_from_sample(samples()[1]))
+    assert out.comparison.label is MatchLabel.NEW
+    assert svc.comparator.config.related_score == 0.99
+
+
+def test_from_settings_matches_shipped_rag_yaml() -> None:
+    settings = load_settings(ROOT / "config" / "rag.yaml")
+    svc = IssueService.from_settings(
+        InMemoryIssueRepository(seed_issues()), org_directory(), settings
+    )
+    assert svc.comparator.config.duplicate_score == 0.60
+    assert settings_from_dict({}).issues.comparison.related_score == 0.25

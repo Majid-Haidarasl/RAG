@@ -5,6 +5,12 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Issue comparison thresholds and score mix live under `issues.comparison` in
+  `config/rag.yaml` (loaded into `ComparisonConfig`); domain constants remain
+  fallback defaults. Transfer detail rules load from
+  `config/transfer/detail_rules.yaml` with soft-fail to `DEFAULT_RULES`.
+  Package `min_judge_score` comes from the receiving layer registry (blank →
+  rubric `accept_total`, never a silent `0`).
 - Wire LVM extraction into ingest, research-gap quality inputs, embedding near-dedup,
   answer promotion, and IKE relation emission that were left unfinished after v1.0.
 - Optional knowledge metadata fields (`subdomain`, `author`, `priority`,

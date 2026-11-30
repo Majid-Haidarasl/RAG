@@ -67,6 +67,22 @@ ike:
   similar_issue_min_score: 0.25      # IssueComparator related floor for SIMILAR_ISSUE edges
   graph_path: results/phase-09/ike-graph.json  # written by scripts/run_ike_check.py (to_dict JSON)
 
+issues:
+  comparison:
+    duplicate_score: 0.60
+    duplicate_min_text: 0.45
+    related_score: 0.25
+    text_weight: 0.6
+    meta_weight: 0.4
+    semantic_text_weight: 0.45
+    semantic_cosine_weight: 0.20
+    semantic_meta_weight: 0.35
+    meta_weights:
+      nodes: 0.35
+      documents: 0.30
+      category: 0.15
+      contract: 0.20
+
 ingestion:
   lvm:
     enabled: false                   # scanned / visual_layout pages; needs optional extra "lvm"

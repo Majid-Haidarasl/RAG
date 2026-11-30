@@ -32,6 +32,26 @@ def test_thresholds_are_the_documented_values() -> None:
     assert (DUPLICATE_SCORE, DUPLICATE_MIN_TEXT, RELATED_SCORE) == (0.60, 0.45, 0.25)
 
 
+def test_score_uses_config_text_and_semantic_weights() -> None:
+    # High text overlap, zero meta overlap so blend weights change the score.
+    query = _profile(text="alpha beta gamma delta", nodes={"N-SW"})
+    other = _profile("O", text="alpha beta gamma delta", nodes={"N-HW"})
+    default = IssueComparator().score(query, other)
+    heavy_text = IssueComparator(
+        ComparisonConfig(text_weight=0.9, meta_weight=0.1)
+    ).score(query, other)
+    assert heavy_text.score > default.score
+    with_sem = IssueComparator(
+        ComparisonConfig(
+            semantic_text_weight=0.1,
+            semantic_cosine_weight=0.8,
+            semantic_meta_weight=0.1,
+        )
+    ).score(query, other, semantic=1.0)
+    default_sem = IssueComparator().score(query, other, semantic=1.0)
+    assert with_sem.score > default_sem.score
+
+
 @pytest.mark.parametrize(
     ("a", "b"),
     [

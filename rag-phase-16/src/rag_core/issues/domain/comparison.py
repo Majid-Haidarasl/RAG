@@ -44,14 +44,20 @@ from rag_core.knowledge.domain.fingerprint import (
     jaccard,
     tokens,
 )
+from rag_core.shared_kernel.errors import InvariantError
 
+# Fallback defaults; must match ``config/rag.yaml`` ``issues.comparison``.
 DUPLICATE_SCORE = 0.60
 DUPLICATE_MIN_TEXT = 0.45
 RELATED_SCORE = 0.25
 
 TEXT_WEIGHT = 0.6
 META_WEIGHT = 0.4
+SEMANTIC_TEXT_WEIGHT = 0.45
+SEMANTIC_COSINE_WEIGHT = 0.20
+SEMANTIC_META_WEIGHT = 0.35
 META_WEIGHTS = {"nodes": 0.35, "documents": 0.30, "category": 0.15, "contract": 0.20}
+_WEIGHT_SUM_TOLERANCE = 1e-9
 
 STOPWORDS = frozenset(
     ["the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "by", "from", "at", "is", "are", "was", "were", "be", "been", "this", "that", "these", "those", "it", "its", "as", "not", "no", "but", "into", "than", "then", "also", "only", "must", "may", "can", "should", "will", "has", "have", "had", "which", "who", "whom", "whose", "about", "after", "before", "under", "over", "between", "per", "via", "each", "all", "any", "other", "same", "new", "issue", "issues", "sub", "و", "در", "به", "از", "که", "این", "آن", "با", "برای", "را", "تا", "یا", "هم", "نیز", "است", "هست", "بود", "شد", "شده", "شود", "می", "کند", "کرد", "باید", "نباید", "هر", "یک", "دو", "سه", "بر", "اما", "اگر", "چون", "پس", "ها", "های", "ای", "ی", "خود", "ما", "شما", "آنها", "ایشان", "نیست", "هستند", "بودن", "کردن", "شدن", "بهدلیل", "دلیل", "بیشتر", "کمتر", "هنگام", "میشود", "میشوند", "میکند", "میکنند", "کرده", "کردهاند", "شدهاست", "دارد", "دارند", "داشت", "دهد", "میدهد", "میدهند", "خواهد", "بوده", "باشد", "همچنان", "حالی", "وقتی", "زمانی"]
@@ -200,11 +206,51 @@ class ComparisonConfig:
     duplicate_score: float = DUPLICATE_SCORE
     duplicate_min_text: float = DUPLICATE_MIN_TEXT
     related_score: float = RELATED_SCORE
+    text_weight: float = TEXT_WEIGHT
+    meta_weight: float = META_WEIGHT
+    semantic_text_weight: float = SEMANTIC_TEXT_WEIGHT
+    semantic_cosine_weight: float = SEMANTIC_COSINE_WEIGHT
+    semantic_meta_weight: float = SEMANTIC_META_WEIGHT
     include_subissues: bool = True
     top_k: int = 10
     prefilter_min_candidates: int = 200
     prefilter_threshold: float = 0.05
     meta_weights: dict[str, float] = field(default_factory=lambda: dict(META_WEIGHTS))
+
+    def __post_init__(self) -> None:
+        validate_comparison_weights(
+            self.text_weight,
+            self.meta_weight,
+            self.semantic_text_weight,
+            self.semantic_cosine_weight,
+            self.semantic_meta_weight,
+        )
+
+
+def validate_comparison_weights(
+    text_weight: float,
+    meta_weight: float,
+    semantic_text_weight: float,
+    semantic_cosine_weight: float,
+    semantic_meta_weight: float,
+) -> None:
+    """Require blend weights to sum to 1.0 (tolerance ``1e-9``)."""
+    if abs(text_weight + meta_weight - 1.0) > _WEIGHT_SUM_TOLERANCE:
+        raise InvariantError(
+            "issues.comparison text_weight + meta_weight must equal 1.0"
+        )
+    if (
+        abs(
+            semantic_text_weight
+            + semantic_cosine_weight
+            + semantic_meta_weight
+            - 1.0
+        )
+        > _WEIGHT_SUM_TOLERANCE
+    ):
+        raise InvariantError(
+            "issues.comparison semantic_* weights must equal 1.0"
+        )
 
 
 def _set_overlap(a: frozenset[str], b: frozenset[str]) -> float | None:
@@ -266,10 +312,15 @@ class IssueComparator:
         }
         total = sum(weights.values())
         meta = sum(weights[k] * parts[k] for k in weights) / total if total else 0.0  # type: ignore[operator]
+        cfg = self.config
         if semantic is None:
-            score = TEXT_WEIGHT * text + META_WEIGHT * meta
+            score = cfg.text_weight * text + cfg.meta_weight * meta
         else:
-            score = 0.45 * text + 0.20 * semantic + 0.35 * meta
+            score = (
+                cfg.semantic_text_weight * text
+                + cfg.semantic_cosine_weight * semantic
+                + cfg.semantic_meta_weight * meta
+            )
         r = lambda x: None if x is None else round(x, 4)
         return ScoreBreakdown(
             round(tj, 4),

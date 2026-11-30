@@ -45,6 +45,13 @@ def test_q3_library_reports_to_ceo_in_shipped_data() -> None:
     assert org.depth(lib.identifier) == 2 and lib.layer.value == 4
 
 
+def test_blank_layer_min_judge_score_is_none() -> None:
+    """L4 CSV blank must stay None (dataclass default 18 must not replace it)."""
+    org = shipped_registry().organization
+    assert org.layers[4].min_judge_score is None
+    assert org.layers[0].min_judge_score == 18
+
+
 def test_every_layer_has_a_complete_transfer_requirement() -> None:
     org = shipped_registry().organization
     for layer in org.layers.values():
