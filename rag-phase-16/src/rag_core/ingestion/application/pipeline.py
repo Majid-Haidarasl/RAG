@@ -36,6 +36,9 @@ from rag_core.shared_kernel.persian import (
 
 _DEFERRED_LVM = "scanned or image-only PDF pages detected; LVM OCR is deferred"
 
+# Extend when image file LVM is added (e.g. ".png", ".jpg").
+LVM_SUPPORTED_SUFFIXES: frozenset[str] = frozenset({".pdf"})
+
 
 def _normalize_blocks(
     blocks: tuple[ContentBlock, ...] | list[ContentBlock],
@@ -224,12 +227,19 @@ def ingest_file(
             "version": "1.0",
         }
     warnings: list[str] = list(getattr(parsed, "warnings", ()) or ())
-    needs_lvm = parsed.is_scanned or bool(metadata.get("visual_layout"))
-    lvm_pages = _lvm_page_numbers(
-        is_scanned=parsed.is_scanned,
-        scanned_pages=parsed.scanned_pages,
-        visual_layout=bool(metadata.get("visual_layout")),
-        page_count=parsed.page_count,
+    suffix_ok = path.suffix.lower() in LVM_SUPPORTED_SUFFIXES
+    needs_lvm = suffix_ok and (
+        parsed.is_scanned or bool(metadata.get("visual_layout"))
+    )
+    lvm_pages = (
+        _lvm_page_numbers(
+            is_scanned=parsed.is_scanned,
+            scanned_pages=parsed.scanned_pages,
+            visual_layout=bool(metadata.get("visual_layout")),
+            page_count=parsed.page_count,
+        )
+        if suffix_ok
+        else []
     )
     if needs_lvm and lvm_enabled and lvm is not None and lvm_pages:
         version = str(metadata.get("version") or "1.0")
@@ -290,13 +300,29 @@ def ingest_paths(
     paths: list[Path],
     *,
     repo_root: Path | None = None,
+    lvm: LvmPort | None = None,
+    lvm_enabled: bool = False,
+    lvm_prompt: str = "",
+    lvm_dpi: int = 150,
+    visual_layout: bool = False,
 ) -> list[IngestedDocument | BaseException]:
     """Ingest many files; capture per-file exceptions instead of aborting the batch."""
     parser = CompositeDocumentParser()
     results: list[IngestedDocument | BaseException] = []
     for path in paths:
         try:
-            results.append(ingest_file(path, parser=parser, repo_root=repo_root))
+            results.append(
+                ingest_file(
+                    path,
+                    parser=parser,
+                    repo_root=repo_root,
+                    lvm=lvm,
+                    lvm_enabled=lvm_enabled,
+                    lvm_prompt=lvm_prompt,
+                    lvm_dpi=lvm_dpi,
+                    visual_layout=visual_layout,
+                )
+            )
         except Exception as exc:  # noqa: BLE001 — batch must report each failure
             exc.path = path  # type: ignore[attr-defined]
             results.append(exc)

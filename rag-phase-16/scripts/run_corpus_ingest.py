@@ -21,6 +21,8 @@ from rag_core import __version__
 from rag_core.ingestion.application.pipeline import ingest_file
 from rag_core.ingestion.domain.catalog import PERSIAN_DIGIT_ID_DOCUMENTS
 from rag_core.ingestion.domain.model import IngestedDocument
+from rag_core.rag.infrastructure.config import load_settings
+from rag_core.rag.infrastructure.lvm_factory import resolve_lvm_ingest
 
 KIT = f"rag-core {__version__} (phase 4 ingest)"
 
@@ -69,6 +71,8 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out_json = out_dir / f"ingest-{stamp}.json"
+    rag = load_settings(root / "config" / "rag.yaml")
+    lvm = resolve_lvm_ingest(rag, root)
 
     by_format: Counter[str] = Counter()
     success: list[dict] = []
@@ -85,7 +89,14 @@ def main() -> int:
         suffix = path.suffix.lower().lstrip(".")
         by_format[suffix] += 1
         try:
-            doc = ingest_file(path, repo_root=root)
+            doc = ingest_file(
+                path,
+                repo_root=root,
+                lvm=lvm.lvm,
+                lvm_enabled=lvm.enabled,
+                lvm_prompt=lvm.prompt,
+                lvm_dpi=lvm.dpi,
+            )
         except Exception as exc:  # noqa: BLE001
             failures.append(
                 {

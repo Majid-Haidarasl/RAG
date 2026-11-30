@@ -19,6 +19,8 @@ from rag_core.ingestion.application.pipeline import ingest_file
 from rag_core.knowledge.application.lifecycle import KnowledgeLifecycleService
 from rag_core.rag.application.indexing import records_from_lifecycle
 from rag_core.rag.domain.records import ChunkRecord
+from rag_core.rag.infrastructure.config import RagSettings, load_settings
+from rag_core.rag.infrastructure.lvm_factory import resolve_lvm_ingest
 from rag_core.rag.infrastructure.scope_acl import HierarchyScope
 from rag_core.shared_kernel.confidentiality import Confidentiality
 from rag_core.shared_kernel.errors import DomainError
@@ -47,8 +49,12 @@ def load_scope(registry_dir: Path) -> HierarchyScope:
     return HierarchyScope(loaded.organization, loaded.ownership, conf)
 
 
-def build_corpus_records(root: Path) -> CorpusIndexInput:
+def build_corpus_records(
+    root: Path, *, settings: RagSettings | None = None
+) -> CorpusIndexInput:
     t0 = time.perf_counter()
+    rag = settings or load_settings(root / "config" / "rag.yaml")
+    lvm = resolve_lvm_ingest(rag, root)
     scope = load_scope(root / "data" / "registry")
     paths = [
         p
@@ -60,7 +66,16 @@ def build_corpus_records(root: Path) -> CorpusIndexInput:
     failures: list[dict[str, str]] = []
     for path in paths:
         try:
-            docs.append(ingest_file(path, repo_root=root))
+            docs.append(
+                ingest_file(
+                    path,
+                    repo_root=root,
+                    lvm=lvm.lvm,
+                    lvm_enabled=lvm.enabled,
+                    lvm_prompt=lvm.prompt,
+                    lvm_dpi=lvm.dpi,
+                )
+            )
         except Exception as exc:  # noqa: BLE001 - reported, never hidden
             failures.append(
                 {

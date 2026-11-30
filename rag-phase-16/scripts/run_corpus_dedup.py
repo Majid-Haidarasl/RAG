@@ -40,6 +40,8 @@ from rag_core.knowledge.domain.dedup import (
 )
 from rag_core.knowledge.domain.fingerprint import guess_language
 from rag_core.knowledge.domain.model import ChunkStatus, VersionStatus
+from rag_core.rag.infrastructure.config import load_settings
+from rag_core.rag.infrastructure.lvm_factory import LvmIngestWiring, resolve_lvm_ingest
 from rag_core.shared_kernel.identifiers import DocumentId
 
 KIT = f"rag-core {__version__} (phase 5 lifecycle + dedup)"
@@ -158,7 +160,10 @@ def doc_pair_counts(report: DedupReport) -> list[dict[str, object]]:
 
 
 def simulate_update(
-    root: Path, svc: KnowledgeLifecycleService, official: dict[tuple[str, str], Path]
+    root: Path,
+    svc: KnowledgeLifecycleService,
+    official: dict[tuple[str, str], Path],
+    lvm: LvmIngestWiring,
 ) -> dict:
     source = official.get((UPDATE_DOC, "fa"))
     if source is None:
@@ -170,7 +175,15 @@ def simulate_update(
     }
     # 1) unchanged file → no new version
     unchanged = svc.ingest(
-        ingest_file(source, repo_root=root), effective_from=UPDATE_EFFECTIVE
+        ingest_file(
+            source,
+            repo_root=root,
+            lvm=lvm.lvm,
+            lvm_enabled=lvm.enabled,
+            lvm_prompt=lvm.prompt,
+            lvm_dpi=lvm.dpi,
+        ),
+        effective_from=UPDATE_EFFECTIVE,
     )
     result["reingest_unchanged"] = unchanged.action
     # 2) modified temp copy (same name under a temporary corpus/fa) → new version
@@ -181,7 +194,14 @@ def simulate_update(
         doc = Document(str(target))
         doc.add_paragraph(UPDATE_PARAGRAPH)
         doc.save(str(target))
-        updated = ingest_file(target, repo_root=root)
+        updated = ingest_file(
+            target,
+            repo_root=root,
+            lvm=lvm.lvm,
+            lvm_enabled=lvm.enabled,
+            lvm_prompt=lvm.prompt,
+            lvm_dpi=lvm.dpi,
+        )
         outcome = svc.ingest(updated, effective_from=UPDATE_EFFECTIVE)
     item = svc.repository.find_by_document(DocumentId(updated.document_id))
     assert item is not None
@@ -263,6 +283,8 @@ def main() -> int:
     out_json = out_dir / f"dedup-{stamp}.json"
     timings: dict[str, float] = {}
     failures: list[dict[str, str]] = []
+    rag = load_settings(root / "config" / "rag.yaml")
+    lvm = resolve_lvm_ingest(rag, root)
 
     t = time.perf_counter()
     official_paths = collect(corpus, "fa") + collect(corpus, "en")
@@ -272,7 +294,16 @@ def main() -> int:
     for paths, bucket in ((official_paths, official), (derived_paths, derived)):
         for path in paths:
             try:
-                bucket.append(ingest_file(path, repo_root=root))
+                bucket.append(
+                    ingest_file(
+                        path,
+                        repo_root=root,
+                        lvm=lvm.lvm,
+                        lvm_enabled=lvm.enabled,
+                        lvm_prompt=lvm.prompt,
+                        lvm_dpi=lvm.dpi,
+                    )
+                )
             except Exception as exc:  # noqa: BLE001
                 failures.append(
                     {
@@ -292,7 +323,7 @@ def main() -> int:
         if doc.language is not None:
             by_key[(doc.document_id, doc.language.value)] = doc.path
     before = lifecycle_totals(svc)
-    simulation = simulate_update(root, svc, by_key)
+    simulation = simulate_update(root, svc, by_key, lvm)
     after = lifecycle_totals(svc)
     timings["lifecycle"] = time.perf_counter() - t
 
