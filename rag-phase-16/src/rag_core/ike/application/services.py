@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,13 +48,14 @@ class IkeService:
         min_vector: float = 0.45,
         similar_issue_min_score: float = DEFAULT_SIMILAR_ISSUE_MIN_SCORE,
         builder: IkeGraphBuilder | None = None,
+        clock: Callable[[], str] | None = None,
     ) -> None:
         self.search = search
         self.top_k = top_k
         self.min_lexical = min_lexical
         self.min_vector = min_vector
         self.similar_issue_min_score = similar_issue_min_score
-        self.builder = builder or IkeGraphBuilder()
+        self.builder = builder or IkeGraphBuilder(clock)
 
     def compare(self, issue: IssueView) -> dict[str, IssueKnowledgeComparison]:
         if self.search is None:

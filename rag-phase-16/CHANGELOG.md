@@ -5,6 +5,12 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- `FeedbackReport` adds `strengths`, `weaknesses`, `unclear_assumptions`,
+  `technical_risks` and `ambiguities` (spec 15.3), derived from the criterion
+  scores, missing sections, recorded evaluator note and clarification requests.
+  `IkeRelation` adds optional `created_at` and `provenance`; the builder stamps
+  provenance on every relation and `created_at` when given a clock. Older graph
+  JSON without the fields still loads.
 - Ship `config/model-registry.yaml` 0.3.0 (verbatim from rag-phase-02). Production
   `InMemoryModelRegistry(path=...)` soft-loads it (`lvm_factory`); missing or
   invalid file warns once and falls back to `PHASE2_BASELINE`. Checklist marks
