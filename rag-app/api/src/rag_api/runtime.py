@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
+from rag_core.ike.domain.model import IkeGraph
+from rag_core.ike.infrastructure.graph_factory import resolve_ike_graph
 from rag_core.judging.domain.ports import CaseJudge
 from rag_core.judging.domain.rule_judge import RuleBasedJudge
 from rag_core.judging.infrastructure.prompt_yaml import load_rubric
@@ -14,6 +16,7 @@ from rag_core.qa.domain.ports import ChatModelPort
 from rag_core.qa.domain.prompts import QaPromptSet
 from rag_core.qa.infrastructure.promote_factory import build_promote_answer, rubric_path
 from rag_core.qa.infrastructure.prompt_yaml import load_qa_prompts
+from rag_core.qa.infrastructure.qa_service_factory import make_qa_service
 from rag_core.rag.application.corpus import CorpusIndexInput, build_corpus_records
 from rag_core.rag.application.indexing import IndexBuilder, IndexBuildReport, build_retriever
 from rag_core.rag.domain.context import ContextAssembler
@@ -145,14 +148,16 @@ def _make_service(
     prompts: QaPromptSet,
     qa_config: QaConfig,
     model_name: str,
+    ike_graph: IkeGraph | None = None,
 ) -> NodeScopedQaService:
-    return NodeScopedQaService(
+    return make_qa_service(
         retriever,
         assembler,
         chat,
         prompts,
         config=qa_config,
         model_name=model_name,
+        ike_graph=ike_graph,
     )
 
 
@@ -175,6 +180,7 @@ def build_runtime(settings: ApiSettings) -> RagRuntime:
         rag.qa.escalate_margin,
         promote_min_judge_total=rag.qa.promote_min_judge_total,
     )
+    ike_graph = resolve_ike_graph(rag, root)
 
     index: IndexBuildReport | None = None
     knowledge_repo = InMemoryKnowledgeItemRepository()
@@ -198,6 +204,7 @@ def build_runtime(settings: ApiSettings) -> RagRuntime:
             prompts,
             qa_config,
             "fake",
+            ike_graph=ike_graph,
         )
         judge: CaseJudge = FakeCaseJudge()
     else:
@@ -244,6 +251,7 @@ def build_runtime(settings: ApiSettings) -> RagRuntime:
                 prompts,
                 qa_config,
                 rag.generation.model,
+                ike_graph=ike_graph,
             )
         rubric = load_rubric(rubric_path(root))
         judge = RuleBasedJudge(rubric, CitedFactValidator())

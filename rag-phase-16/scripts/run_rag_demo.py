@@ -36,15 +36,17 @@ if _src.is_dir() and str(_src) not in sys.path:
     sys.path.insert(0, str(_src))
 
 from rag_core import __version__
+from rag_core.ike.infrastructure.graph_factory import resolve_ike_graph
 from rag_core.qa.application.evaluation import (
     facts_found,
     load_samples,
     qa_metrics,
     retrieval_metrics,
 )
-from rag_core.qa.application.service import NodeScopedQaService, QaConfig
+from rag_core.qa.application.service import QaConfig
 from rag_core.qa.domain.model import QaRequest
 from rag_core.qa.infrastructure.prompt_yaml import load_qa_prompts
+from rag_core.qa.infrastructure.qa_service_factory import make_qa_service
 from rag_core.rag.application.corpus import build_corpus_records
 from rag_core.rag.application.indexing import IndexBuilder, build_retriever
 from rag_core.rag.domain.context import ContextAssembler
@@ -229,7 +231,8 @@ def live_step(
         settings.ollama.keep_alive,
         settings.ollama.generate_timeout_s,
     )
-    service = NodeScopedQaService(
+    ike_graph = resolve_ike_graph(settings, root)
+    service = make_qa_service(
         retriever,
         ContextAssembler(
             settings.context.budget_tokens, settings.context.max_block_tokens
@@ -242,6 +245,7 @@ def live_step(
             settings.qa.escalate_margin,
         ),
         model_name=settings.generation.model,
+        ike_graph=ike_graph,
     )
     rrows = []
     qrows = []
@@ -374,7 +378,7 @@ def main() -> int:
         "settings": {
             "retrieval": settings.retrieval.__dict__,
             "context": settings.context.__dict__,
-            "qa": settings.qa.__dict__,
+            "qa": settings.qa.to_dict(),
             "embedding_batch": settings.embedding.batch_size,
             "timeouts_s": {
                 "embed": settings.ollama.embed_timeout_s,

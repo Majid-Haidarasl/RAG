@@ -20,6 +20,7 @@ node_modules/
 /rag-phase-*/results/phase-07/issue-check-*.json
 /rag-phase-*/results/phase-08/rag-demo-*.json
 /rag-phase-*/results/phase-09/ike-check-*.json
+/rag-phase-*/results/phase-09/ike-graph.json
 /rag-phase-*/results/phase-10/judge-check-*.json
 /rag-phase-*/results/phase-11/transfer-check-*.json
 /rag-phase-*/results/phase-12/project-check-*.json

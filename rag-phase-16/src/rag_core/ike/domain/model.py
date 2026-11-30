@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Any
 
 from rag_core.shared_kernel.errors import InvariantError
 from rag_core.shared_kernel.events import DomainEvent
@@ -149,6 +151,28 @@ class IkeRelation:
             "confidence": round(self.confidence.value, 4),
             "note": self.source_note,
         }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> IkeRelation:
+        if not isinstance(data, Mapping):
+            raise InvariantError("IKE relation must be a mapping")
+        try:
+            relation_type = RelationType(str(data["type"]))
+        except (KeyError, ValueError) as exc:
+            raise InvariantError(f"invalid IKE relation type: {data.get('type')!r}") from exc
+        try:
+            confidence = RelationConfidence(float(data.get("confidence", 1.0)))
+        except (TypeError, ValueError, InvariantError) as exc:
+            raise InvariantError(
+                f"invalid IKE relation confidence: {data.get('confidence')!r}"
+            ) from exc
+        return cls(
+            source_id=str(data.get("source") or ""),
+            target_id=str(data.get("target") or ""),
+            relation_type=relation_type,
+            confidence=confidence,
+            source_note=str(data.get("note") or ""),
+        )
 
 
 def relation_problems(relation: IkeRelation) -> list[str]:
@@ -300,3 +324,21 @@ class IkeGraph:
             "endpoints": self.endpoints(),
             "relations": [r.to_dict() for r in self.relations],
         }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> IkeGraph:
+        """Rebuild a graph from ``to_dict`` JSON (``counts``/``endpoints`` ignored)."""
+        if not isinstance(data, Mapping):
+            raise InvariantError("IKE graph must be a mapping")
+        node_raw = data.get("node")
+        if not node_raw:
+            raise InvariantError("IKE graph missing node")
+        graph = cls(NodeIdentifier(str(node_raw)))
+        rows = data.get("relations", [])
+        if not isinstance(rows, list):
+            raise InvariantError("IKE graph relations must be a list")
+        for i, row in enumerate(rows):
+            if not isinstance(row, Mapping):
+                raise InvariantError(f"IKE relation at index {i} must be a mapping")
+            graph.add(IkeRelation.from_dict(row))
+        return graph

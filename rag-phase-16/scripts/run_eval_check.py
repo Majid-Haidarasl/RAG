@@ -57,6 +57,7 @@ if str(_scripts) not in sys.path:
 from run_project_check import parse_prior, probe_ollama, rel
 
 from rag_core import __version__
+from rag_core.ike.infrastructure.graph_factory import resolve_ike_graph
 from rag_core.judging.application.services import LlmJudge, judge_all
 from rag_core.judging.domain.rule_judge import RuleBasedJudge
 from rag_core.judging.domain.text import language_matches
@@ -65,10 +66,11 @@ from rag_core.judging.infrastructure.config import JudgeSettings, load_judge_set
 from rag_core.judging.infrastructure.prompt_yaml import load_judge_prompts, load_rubric
 from rag_core.judging.infrastructure.qa_acl import chunk_texts, phase8_cases
 from rag_core.qa.application.evaluation import facts_found, load_samples, status_ok
-from rag_core.qa.application.service import NodeScopedQaService, QaConfig
+from rag_core.qa.application.service import QaConfig
 from rag_core.qa.domain.fact_check import CitedFactValidator
 from rag_core.qa.domain.model import QaRequest, QaStatus
 from rag_core.qa.infrastructure.prompt_yaml import load_qa_prompts
+from rag_core.qa.infrastructure.qa_service_factory import make_qa_service
 from rag_core.rag.application.corpus import build_corpus_records
 from rag_core.rag.application.indexing import IndexBuilder, build_retriever
 from rag_core.rag.infrastructure.config import RagSettings, load_settings
@@ -400,6 +402,7 @@ def live_qa(
     texts = chunk_texts(records)
     samples = {i.id: to_sample(i) for i in items}
     q = settings.qa
+    ike_graph = resolve_ike_graph(settings, root)
     out: dict[str, Any] = {"retrieval_variant": v.id, "runs": {}}
     for model in eset.live.generation_models:
         chat = chat_for(client, settings, model)
@@ -412,7 +415,7 @@ def live_qa(
             if not budget.take("generations", len(items), f"qa {key}"):
                 continue
             prompts = load_qa_prompts(root / q.prompt_dir, prompt_id)
-            service = NodeScopedQaService(
+            service = make_qa_service(
                 retriever,
                 assembler(v, settings.context.max_block_tokens),
                 chat,
@@ -421,6 +424,7 @@ def live_qa(
                     q.evidence_min_vector, q.evidence_min_lexical, q.escalate_margin
                 ),
                 model_name=model,
+                ike_graph=ike_graph,
             )
             rows = []
             answers = []

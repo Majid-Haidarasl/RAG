@@ -14,6 +14,10 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
   layers no longer import infrastructure prompt loaders.
 - `QaAnswer.related` is now a `RelatedRefs` object (documents, issues, executors)
   with IKE-backed issue and executor ids; readers accept the legacy list shape.
+- Soft-fail `resolve_ike_graph` loads `ike.graph_path` when `qa.related_refs.use_ike`
+  is true; `scripts/run_ike_check.py` writes `IkeGraph.to_dict()` JSON there.
+  API startup, `run_rag_demo.py`, and `run_eval_check.py` pass the graph into QA
+  so related issues/executors fill when the file exists.
 - Reference run: about 1840 core tests and 46 api tests; a few may be skipped depending on the machine.
 
 ## [1.0.0] — 1405-09-03, Phase 16, release
