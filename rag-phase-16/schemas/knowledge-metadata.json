@@ -136,6 +136,26 @@
       "type": ["integer", "null"],
       "minimum": 0,
       "description": "Optional judge score recorded when the item was promoted from a QaAnswer."
+    },
+    "subdomain": {
+      "type": ["string", "null"],
+      "description": "Optional subject subdomain when a source provides it."
+    },
+    "author": {
+      "type": ["string", "null"],
+      "description": "Optional author or owner person when a source provides it."
+    },
+    "priority": {
+      "type": ["string", "null"],
+      "description": "Optional priority label when a source provides it."
+    },
+    "target_transfer_layer": {
+      "type": ["string", "null"],
+      "description": "Optional default target transfer layer when a source provides it."
+    },
+    "suggested_detail_level": {
+      "type": ["string", "null"],
+      "description": "Optional suggested transfer detail level when a source provides it."
     }
   }
 }

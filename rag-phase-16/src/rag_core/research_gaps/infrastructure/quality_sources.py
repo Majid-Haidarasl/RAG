@@ -13,6 +13,7 @@ from pathlib import Path
 from rag_core.issues.domain.model import Issue
 from rag_core.judging.infrastructure.results_files import latest_result, read_json
 from rag_core.knowledge.domain.model import KnowledgeItem
+from rag_core.qa.domain.model import RelatedRefs
 from rag_core.research_gaps.domain.model import (
     ConfidenceView,
     ConflictView,
@@ -49,6 +50,13 @@ def _judge_rows_from_phase10(data: dict) -> list[dict]:
     return []
 
 
+def _normalize_related(row: dict) -> dict:
+    """Upgrade legacy ``related: [doc…]`` to the object shape used by ``QaAnswer``."""
+    out = dict(row)
+    out["related"] = RelatedRefs.from_raw(row.get("related")).to_dict()
+    return out
+
+
 def _answer_rows_from_phase8(data: dict) -> list[dict]:
     live = data.get("live") or {}
     if not isinstance(live, dict):
@@ -56,7 +64,7 @@ def _answer_rows_from_phase8(data: dict) -> list[dict]:
     answers = live.get("answers") or []
     if not isinstance(answers, list):
         return []
-    return [a for a in answers if isinstance(a, dict)]
+    return [_normalize_related(a) for a in answers if isinstance(a, dict)]
 
 
 def load_judge_scores(

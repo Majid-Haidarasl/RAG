@@ -46,6 +46,11 @@ Ingestion must record, for each file:
 | `reliability` | no | Optional score in `[0, 1]`. |
 | `source_answer_id` | no | Set when the item was promoted from a `QaAnswer`. |
 | `judge_total` | no | Optional judge score used at promotion time (also stored on `KnowledgeVersion.metadata`). |
+| `subdomain` | no | Optional subject subdomain. Filled only when a real source provides it; otherwise `null`. |
+| `author` | no | Optional author. Filled only when a real source provides it; otherwise `null`. |
+| `priority` | no | Optional priority label. Filled only when a real source provides it; otherwise `null`. |
+| `target_transfer_layer` | no | Optional default target transfer layer. Filled only when a real source provides it; otherwise `null`. |
+| `suggested_detail_level` | no | Optional suggested detail level. Filled only when a real source provides it; otherwise `null`. |
 
 ## 3. Validation
 

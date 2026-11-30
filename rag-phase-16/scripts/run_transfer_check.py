@@ -341,18 +341,54 @@ def main() -> int:
         service = TransferService(knowledge, rules, builder, reviewer)
         processor = CycleProcessor(service)
 
-        # ---- the real cycle: SQLite + CSV export
+        # ---- the real cycle: SQLite + CSV export + UC-09 deliveries
+        delivery_info: dict[str, object] = {}
         try:
+            from rag_core.transfer.application.services import DeliverLatestPackage
+
             with SqliteTransferStore(db_path) as store:
                 run = processor.run(cycle, plan, store=store)
                 rows = store.latest_all(cycle.cycle_id)
                 files = export_latest(rows, csv_dir, cycle.cycle_id)
                 problems = round_trip_problems(rows, csv_dir, cycle.cycle_id)
+                deliveries: list[dict[str, object]] = []
+                deliverer = DeliverLatestPackage(store, org, csv_dir=csv_dir)
+                for row in rows:
+                    source = str(row["source_node"])
+                    target = str(row["target_node"])
+                    try:
+                        result = deliverer.deliver(target, source, cycle.cycle_id)
+                        deliveries.append(
+                            {
+                                "source_node": result.source_node,
+                                "requester": target,
+                                "revision": result.revision,
+                                "warning": result.warning,
+                                "score": result.score,
+                            }
+                        )
+                    except Exception as exc:  # noqa: BLE001 - per-node delivery report
+                        deliveries.append(
+                            {
+                                "source_node": source,
+                                "requester": target,
+                                "error": f"{type(exc).__name__}: {exc}",
+                            }
+                        )
+                delivery_info = {
+                    "count": len(deliveries),
+                    "cross_cycle_fallback": any(
+                        str(d.get("warning") or "").startswith("cross_cycle_fallback")
+                        for d in deliveries
+                    ),
+                    "items": deliveries,
+                }
                 store_info = {
                     "db": rel(root, db_path),
                     **run.report.counts(),
                     **store.stats(cycle.cycle_id),
                     "all_cycles": store.cycles(),
+                    "deliveries": delivery_info,
                 }
                 csv_info = {
                     "dir": rel(root, csv_dir / cycle.cycle_id),
@@ -678,6 +714,26 @@ def main() -> int:
             f"updated={store_info['updated']} rows={store_info['rows']} latest={store_info['latest']} "
             f"max_revision={store_info['max_revision']} cycles={store_info['cycles']}"
         )
+        deliveries = store_info.get("deliveries") or {}
+        if isinstance(deliveries, dict) and deliveries:
+            print(
+                f"deliveries: DeliverLatestPackage count={deliveries.get('count', 0)} "
+                f"cross_cycle_fallback={deliveries.get('cross_cycle_fallback', False)}"
+            )
+            for item in deliveries.get("items") or []:
+                if not isinstance(item, dict):
+                    continue
+                if item.get("error"):
+                    print(
+                        f"  deliver {item.get('source_node')}->{item.get('requester')}: "
+                        f"ERROR {item.get('error')}"
+                    )
+                else:
+                    print(
+                        f"  deliver {item.get('source_node')}->{item.get('requester')}: "
+                        f"rev={item.get('revision')} warning={item.get('warning')!r} "
+                        f"score={item.get('score')}"
+                    )
     else:
         print(f"store: FAIL {store_info.get('error', 'not run')}")
     print(

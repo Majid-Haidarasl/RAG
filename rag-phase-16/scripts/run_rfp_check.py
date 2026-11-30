@@ -527,6 +527,11 @@ def main() -> int:
         if registry is not None and evaluation is not None
         else {}
     )
+    feedback_reports = (
+        service.feedback_reports(registry, evaluation)
+        if registry is not None and evaluation is not None
+        else {}
+    )
     fb_cases = {
         (pid, lang): summary_case(
             f"P13-feedback-{pid}-{lang}",
@@ -825,6 +830,10 @@ def main() -> int:
         "feedback": {
             pid: {lang: f.to_dict() for lang, f in by_lang.items()}
             for pid, by_lang in feedback.items()
+        },
+        "feedback_reports": {
+            pid: {lang: r.to_dict() for lang, r in by_lang.items()}
+            for pid, by_lang in feedback_reports.items()
         },
         "feedback_judge": {
             f"{pid}/{lang}": verdict_dict(r) for (pid, lang), r in fb_results.items()

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from rag_core.prioritization.domain.brief import KeyIssueBrief
+from rag_core.prioritization.domain.prompts import PrioritizationPromptSet
 from rag_core.shared_kernel.errors import InvariantError
 from rag_core.shared_kernel.fact_ports import FactValidator, FactVerdict
 from rag_core.shared_kernel.numerals import normalize_digits
@@ -26,24 +27,16 @@ from rag_core.shared_kernel.numerals import normalize_digits
 _ISSUE_RE = re.compile(r"AR-ISS-\d{3}")
 _FENCE_RE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
-SYSTEM_EN = (
-    "You help the ArmanRayan chief executive decide which organizational issues to handle first. "
-    "Use only the facts you are given. Copy identifiers such as AR-ISS-024 and AR-ISS-024/HW exactly. "
-    "Do not add numbers, dates, amounts, people or documents that are not in the facts. "
-    "Reply with one JSON object only."
-)
-SYSTEM_FA = (
-    "تو به مدیرعامل آرمان‌رایان کمک می‌کنی تصمیم بگیرد کدام مسئله‌های سازمانی را اول رسیدگی کند. "
-    "فقط از واقعیت‌های داده‌شده استفاده کن. شناسه‌هایی مثل AR-ISS-024 و AR-ISS-024/HW را دقیقاً همان‌طور بنویس. "
-    "هیچ عدد، تاریخ، مبلغ، شخص یا سندی را که در واقعیت‌ها نیست اضافه نکن. فقط یک شیء JSON برگردان."
-)
-
 
 class AdviceParseError(InvariantError):
     pass
 
 
-def advice_prompt(brief: KeyIssueBrief) -> tuple[str, str]:
+def advice_prompt(
+    brief: KeyIssueBrief, prompts: PrioritizationPromptSet
+) -> tuple[str, str]:
+    if prompts is None:
+        raise InvariantError("prioritization advice prompts are required")
     block = "\n".join(brief.facts)
     ids = ", ".join(brief.items) or "none"
     if brief.language == "fa":
@@ -54,7 +47,7 @@ def advice_prompt(brief: KeyIssueBrief) -> tuple[str, str]:
             'هر مسئلهٔ کلیدی را با شناسه‌اش نام ببر و شکاف‌های مهم را بگو)، "order" (فهرست شناسهٔ مسئله‌های کلیدی '
             "به ترتیبی که باید رسیدگی شوند)."
         )
-        return SYSTEM_FA, user
+        return prompts.system_fa, user
     user = (
         f"Facts:\n{block}\n\n"
         f"Key issues: {ids}.\n"
@@ -62,7 +55,7 @@ def advice_prompt(brief: KeyIssueBrief) -> tuple[str, str]:
         '6 sentences, no tables; name every key issue by its id and mention the important gaps), "order" (list of '
         "the key issue ids in the order they should be handled)."
     )
-    return SYSTEM_EN, user
+    return prompts.system_en, user
 
 
 @dataclass(frozen=True)

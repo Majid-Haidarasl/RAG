@@ -50,6 +50,52 @@ class FeedbackDraft:
         }
 
 
+@dataclass(frozen=True)
+class FeedbackReport:
+    """Compact summary of automated bidder feedback (glossary FeedbackReport)."""
+
+    proposal_id: str
+    rfp_id: str
+    language: str
+    score: float | None
+    gaps: tuple[str, ...]
+    missing_requirements: tuple[str, ...]
+    recommendation: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "proposal": self.proposal_id,
+            "rfp_id": self.rfp_id,
+            "language": self.language,
+            "score": self.score,
+            "gaps": list(self.gaps),
+            "missing_requirements": list(self.missing_requirements),
+            "recommendation": self.recommendation,
+        }
+
+
+def feedback_report(draft: FeedbackDraft, evaluation: Evaluation) -> FeedbackReport:
+    scored = evaluation.get(draft.proposal_id)
+    score = scored.weighted if scored is not None else None
+    missing = tuple(scored.missing_sections) if scored is not None else ()
+    winner = evaluation.winner
+    if winner is not None and winner.proposal_id == draft.proposal_id:
+        recommendation = "selected"
+    elif winner is not None:
+        recommendation = f"not_selected:{winner.proposal_id}"
+    else:
+        recommendation = "undecided"
+    return FeedbackReport(
+        draft.proposal_id,
+        draft.rfp_id,
+        draft.language,
+        float(score) if score is not None else None,
+        draft.gaps,
+        missing,
+        recommendation,
+    )
+
+
 def build_feedback(
     bp: Blueprint,
     registry: ProposalRegistry,

@@ -87,6 +87,11 @@ def build_metadata(
     tags: list[str] | None = None,
     reliability: float | None = None,
     source_answer_id: str | None = None,
+    subdomain: str | None = None,
+    author: str | None = None,
+    priority: str | None = None,
+    target_transfer_layer: str | None = None,
+    suggested_detail_level: str | None = None,
     repo_root: Path | None = None,
 ) -> dict:
     entry = lookup(document_id)
@@ -131,6 +136,11 @@ def build_metadata(
         "tags": list(tags or []),
         "reliability": reliability,
         "source_answer_id": source_answer_id,
+        "subdomain": subdomain,
+        "author": author,
+        "priority": priority,
+        "target_transfer_layer": target_transfer_layer,
+        "suggested_detail_level": suggested_detail_level,
     }
     # Drop null optional fields that the schema marks as optional? Keep them;
     # schema will use type ["string", "null"] where needed.

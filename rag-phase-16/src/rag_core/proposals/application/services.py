@@ -16,7 +16,12 @@ from rag_core.projects.domain.evidence import DocumentTexts
 from rag_core.projects.domain.validation import Problem
 from rag_core.proposals.domain.evaluation import Evaluation, evaluate
 from rag_core.proposals.domain.evidence import ProposalEvidence, ground_registry
-from rag_core.proposals.domain.feedback import FeedbackDraft, build_feedback
+from rag_core.proposals.domain.feedback import (
+    FeedbackDraft,
+    FeedbackReport,
+    build_feedback,
+    feedback_report,
+)
 from rag_core.proposals.domain.knowledge import KnowledgeBundle, link_knowledge
 from rag_core.proposals.domain.model import ProposalRegistry
 from rag_core.proposals.domain.validation import ProposalValidator
@@ -131,6 +136,18 @@ class ProposalService:
                 for lang in self.languages
             }
             for p in registry.proposals
+        }
+
+    def feedback_reports(
+        self, registry: ProposalRegistry, evaluation: Evaluation
+    ) -> dict[str, dict[str, FeedbackReport]]:
+        drafts = self.feedback(registry, evaluation)
+        return {
+            pid: {
+                lang: feedback_report(draft, evaluation)
+                for lang, draft in by_lang.items()
+            }
+            for pid, by_lang in drafts.items()
         }
 
     def knowledge(

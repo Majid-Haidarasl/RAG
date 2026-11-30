@@ -27,6 +27,53 @@ REFUSAL_STATUSES = frozenset(
     {QaStatus.INSUFFICIENT_CONTEXT, QaStatus.NOT_FOUND_IN_SCOPE, QaStatus.OUT_OF_SCOPE}
 )
 
+RELATED_MAX = 10
+
+
+@dataclass(frozen=True)
+class RelatedRefs:
+    """Related document, issue, and executor ids (each capped at ``RELATED_MAX``)."""
+
+    documents: list[str] = field(default_factory=list)
+    issues: list[str] = field(default_factory=list)
+    executors: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, list[str]]:
+        return {
+            "documents": list(self.documents),
+            "issues": list(self.issues),
+            "executors": list(self.executors),
+        }
+
+    @classmethod
+    def from_raw(cls, raw: object | None) -> RelatedRefs:
+        """Accept new object shape or legacy list-of-document-ids JSON."""
+        if raw is None:
+            return cls()
+        if isinstance(raw, RelatedRefs):
+            return cls(
+                documents=list(raw.documents)[:RELATED_MAX],
+                issues=list(raw.issues)[:RELATED_MAX],
+                executors=list(raw.executors)[:RELATED_MAX],
+            )
+        if isinstance(raw, list):
+            docs = [str(x).strip() for x in raw if str(x).strip()]
+            return cls(documents=docs[:RELATED_MAX])
+        if isinstance(raw, dict):
+
+            def _ids(key: str) -> list[str]:
+                val = raw.get(key) or []
+                if not isinstance(val, list):
+                    return []
+                return [str(x).strip() for x in val if str(x).strip()][:RELATED_MAX]
+
+            return cls(
+                documents=_ids("documents"),
+                issues=_ids("issues"),
+                executors=_ids("executors"),
+            )
+        return cls()
+
 
 @dataclass(frozen=True)
 class QaRequest:
@@ -52,7 +99,7 @@ class QaAnswer:
     citations: list[VerifiedCitation] = field(default_factory=list)
     used_chunks: list[SourceRef] = field(default_factory=list)
     retrieved: list[str] = field(default_factory=list)  # record keys, rank order
-    related: list[str] = field(default_factory=list)  # related knowledge/document ids
+    related: RelatedRefs = field(default_factory=RelatedRefs)
     confidence: float | None = None
     fact_check: FactValidationReport = field(default_factory=FactValidationReport)
     escalation: EscalationRoute | None = None
@@ -60,6 +107,10 @@ class QaAnswer:
     prompt_version: str = ""
     model: str = ""
     timings_s: dict[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.related, RelatedRefs):
+            self.related = RelatedRefs.from_raw(self.related)
 
     @property
     def valid_citations(self) -> list[VerifiedCitation]:
@@ -136,7 +187,7 @@ class QaAnswer:
             "citations": [c.to_dict() for c in self.citations],
             "used_chunks": [s.to_dict() for s in self.used_chunks],
             "retrieved": self.retrieved,
-            "related": list(self.related),
+            "related": self.related.to_dict(),
             "confidence": self.confidence,
             "fact_check": [
                 {

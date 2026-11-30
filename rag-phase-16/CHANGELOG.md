@@ -3,6 +3,19 @@
 All versions of rag-core, newest first. Phase N of the plan shipped as version 0.N.0;
 Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-phase-02`).
 
+## [Unreleased]
+
+- Wire LVM extraction into ingest, research-gap quality inputs, embedding near-dedup,
+  answer promotion, and IKE relation emission that were left unfinished after v1.0.
+- Optional knowledge metadata fields (`subdomain`, `author`, `priority`,
+  `target_transfer_layer`, `suggested_detail_level`); `MetadataRecord` and
+  `FeedbackReport` value objects; cross-cycle delivery fallback for
+  `DeliverLatestPackage`; prioritization advice prompts moved to YAML; domain
+  layers no longer import infrastructure prompt loaders.
+- `QaAnswer.related` is now a `RelatedRefs` object (documents, issues, executors)
+  with IKE-backed issue and executor ids; readers accept the legacy list shape.
+- Reference run: 1840 core tests passed; 33 api tests passed.
+
 ## [1.0.0] — 1405-09-03, Phase 16, release
 
 - Release check `scripts/run_release_check.py` with `config/release.yaml`: one version everywhere,

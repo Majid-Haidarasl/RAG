@@ -17,6 +17,7 @@ from rag_api.schemas import (
     CitationOut,
     EscalationOut,
     PromoteRequest,
+    RelatedOut,
     SourceOut,
 )
 
@@ -173,6 +174,11 @@ def to_ask_response(answer: QaAnswer, runtime: RagRuntime) -> AskResponse:
             for citation in answer.citations
         ],
         sources=sources,
+        related=RelatedOut(
+            documents=list(answer.related.documents),
+            issues=list(answer.related.issues),
+            executors=list(answer.related.executors),
+        ),
         escalation=escalation,
         fact_flags=[_fact_flag(item) for item in answer.fact_check.unsupported],
         model=answer.model or None,

@@ -157,18 +157,38 @@ class SqliteTransferStore:
         ).fetchone()
         return self._row(row) if row is not None else None
 
+    def latest_accepted_any_cycle(self, source_node: str) -> dict[str, Any] | None:
+        """Newest accepted package for ``source_node`` across all cycles."""
+        row = self.conn.execute(
+            "SELECT * FROM transfer_packages WHERE source_node=? AND status='accepted' "
+            "ORDER BY created_at DESC, revision DESC LIMIT 1",
+            (source_node,),
+        ).fetchone()
+        return self._row(row) if row is not None else None
+
     def accepted_for_delivery(
         self, cycle_id: str, source_node: str
     ) -> tuple[dict[str, Any] | None, str | None]:
         """Return the package to deliver plus an optional fallback warning.
 
         If the newest row is rejected (or otherwise not accepted) but an older
-        accepted revision exists, that accepted row is returned with
-        ``latest_rejected_fallback``.
+        accepted revision exists in the same cycle, that accepted row is returned
+        with ``latest_rejected_fallback``. If the cycle has no accepted package,
+        the newest accepted package for the node across cycles is returned with
+        ``cross_cycle_fallback`` (or ``cross_cycle_fallback:<cycle>``).
         """
         accepted = self.latest_accepted(cycle_id, source_node)
         if accepted is None:
-            return None, None
+            other = self.latest_accepted_any_cycle(source_node)
+            if other is None:
+                return None, None
+            other_cycle = str(other.get("cycle_id") or "")
+            warning = (
+                f"cross_cycle_fallback:{other_cycle}"
+                if other_cycle
+                else "cross_cycle_fallback"
+            )
+            return other, warning
         latest = self.latest(cycle_id, source_node)
         if (
             latest is not None
