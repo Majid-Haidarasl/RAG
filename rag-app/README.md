@@ -112,7 +112,7 @@ RAG_API_WEB_DIST=../web/dist uvicorn rag_api.main:app --app-dir src --host 0.0.0
 
 پس از این کار، ریشهٔ نشانی `http://127.0.0.1:8000/` همان رابط وب است و مسیرهای `api` همچنان کار می‌کنند.
 
-## سه نقطهٔ پایانی
+## چهار نقطهٔ پایانی
 
 وضعیت سامانه:
 
@@ -142,6 +142,22 @@ curl -s http://127.0.0.1:8000/api/nodes
 curl -s -X POST http://127.0.0.1:8000/api/ask \
   -H 'Content-Type: application/json' \
   -d '{"question":"سقف مرخصی ساعتی در روز و در ماه چقدر است؟","node_id":"N-ADM-HR"}'
+```
+
+<div dir="rtl">
+
+ارتقأ یک پاسخ مستند به دانش پیش‌نویس (`POST /api/answers/{answer_id}/promote`).
+شناسهٔ پاسخ همان `qa:` به‌علاوهٔ شانزده رقم شانزده‌شانزدهی از درهم‌سازی سؤال و متن است.
+نمرهٔ داور را سرور محاسبه می‌کند و در بدنهٔ درخواست پذیرفته نمی‌شود.
+اقلام ارتقایافته فقط در حافظهٔ فرایند نگه داشته می‌شوند و با راه‌اندازی دوباره از بین می‌روند.
+
+</div>
+
+```bash
+# answer_id را از درهم‌سازی node + question + text بسازید؛ نمونهٔ مسیر:
+curl -s -X POST "http://127.0.0.1:8000/api/answers/qa:0123456789abcdef/promote" \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"…","node_id":"N-ADM-HR","text":"…","language":"fa","status":"answered","citations":[],"sources":[]}'
 ```
 
 <div dir="rtl">

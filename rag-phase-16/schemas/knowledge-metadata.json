@@ -131,6 +131,11 @@
     "source_answer_id": {
       "type": ["string", "null"],
       "description": "Provenance link when the item was promoted from a QaAnswer."
+    },
+    "judge_total": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Optional judge score recorded when the item was promoted from a QaAnswer."
     }
   }
 }

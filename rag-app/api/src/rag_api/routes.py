@@ -5,6 +5,12 @@ from typing import Annotated, Literal
 
 import rag_core
 from fastapi import APIRouter, Depends, Request
+from rag_core.qa.application.promote import answer_source_id
+from rag_core.qa.domain.errors import (
+    AlreadyPromotedError,
+    BelowJudgeThresholdError,
+    NotGroundedError,
+)
 from rag_core.qa.domain.model import QaRequest
 from rag_core.rag.infrastructure.ollama import OllamaError, OllamaUnavailable
 from rag_core.shared_kernel.errors import InvariantError
@@ -12,7 +18,7 @@ from rag_core.shared_kernel.errors import InvariantError
 from rag_api import __version__ as api_version
 from rag_api.errors import ApiError
 from rag_api.holder import RuntimeHolder
-from rag_api.mapping import to_ask_response
+from rag_api.mapping import from_promote_request, to_ask_response
 from rag_api.runtime import RagRuntime
 from rag_api.schemas import (
     AskRequest,
@@ -23,6 +29,8 @@ from rag_api.schemas import (
     NodeOut,
     NodesResponse,
     OllamaInfo,
+    PromoteRequest,
+    PromoteResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -175,3 +183,58 @@ def ask(body: AskRequest, holder: HolderDep) -> AskResponse:
         answer.timings_s.get("total", 0.0),
     )
     return to_ask_response(answer, runtime)
+
+
+@router.post("/answers/{answer_id}/promote", response_model=PromoteResponse)
+def promote_answer(
+    answer_id: str, body: PromoteRequest, holder: HolderDep
+) -> PromoteResponse:
+    runtime = holder.require()
+    if not runtime.scope.exists(body.node_id):
+        raise ApiError(404, "unknown_node", f"unknown node {body.node_id}")
+    answer, sources = from_promote_request(body)
+    expected_id = answer_source_id(answer)
+    if answer_id != expected_id:
+        raise ApiError(
+            422,
+            "answer_id_mismatch",
+            f"answer_id {answer_id!r} does not match reconstructed answer {expected_id!r}",
+        )
+    try:
+        result = holder.promote(answer, sources=sources)
+    except AlreadyPromotedError as exc:
+        raise ApiError(
+            409,
+            "already_promoted",
+            (
+                f"{exc}; document_id={exc.document_id} version={exc.version} "
+                f"source_answer_id={exc.source_answer_id}"
+            ),
+        ) from exc
+    except BelowJudgeThresholdError as exc:
+        raise ApiError(
+            422,
+            "below_threshold",
+            (
+                f"judge total {exc.judge_total}<{exc.min_judge_total}"
+                f"/{exc.out_of}"
+            ),
+        ) from exc
+    except NotGroundedError as exc:
+        raise ApiError(422, "not_grounded", str(exc)) from exc
+    except InvariantError as exc:
+        raise ApiError(422, "validation_error", str(exc)) from exc
+
+    logger.info(
+        "promote source=%s document=%s version=%s judge_total=%s",
+        result.source_answer_id,
+        result.document_id,
+        result.version,
+        result.judge_total,
+    )
+    return PromoteResponse(
+        document_id=result.document_id,
+        version=result.version,
+        source_answer_id=result.source_answer_id,
+        judge_total=result.judge_total,
+    )

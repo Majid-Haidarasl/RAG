@@ -52,8 +52,20 @@ const ERROR_MESSAGES: Record<string, string> = {
   unknown_node: 'واحد انتخاب‌شده معتبر نیست',
   validation_error: 'پرسش نامعتبر است',
   network_error: 'ارتباط با سرور برقرار نشد',
+  below_threshold: 'نمره داور برای ارتقا کافی نیست',
+  already_promoted: 'این پاسخ پیش‌تر به دانش ارتقا یافته است',
+  not_grounded: 'پاسخ مستند نیست و قابل ارتقا نیست',
+  answer_id_mismatch: 'شناسه پاسخ با محتوا هم‌خوان نیست',
 }
 
 export function errorMessage(err: ApiError): string {
+  if (
+    err.code === 'below_threshold' ||
+    err.code === 'already_promoted' ||
+    err.code === 'not_grounded' ||
+    err.code === 'answer_id_mismatch'
+  ) {
+    return err.message || ERROR_MESSAGES[err.code] || 'خطای غیرمنتظره'
+  }
   return ERROR_MESSAGES[err.code] ?? 'خطای غیرمنتظره'
 }

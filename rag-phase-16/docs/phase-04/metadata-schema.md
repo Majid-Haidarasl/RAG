@@ -45,6 +45,7 @@ Ingestion must record, for each file:
 | `tags` | no | Free-form tags. |
 | `reliability` | no | Optional score in `[0, 1]`. |
 | `source_answer_id` | no | Set when the item was promoted from a `QaAnswer`. |
+| `judge_total` | no | Optional judge score used at promotion time (also stored on `KnowledgeVersion.metadata`). |
 
 ## 3. Validation
 
