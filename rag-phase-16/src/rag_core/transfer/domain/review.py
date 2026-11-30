@@ -102,7 +102,13 @@ class PackageReview:
             "verdicts": [v.to_dict() for v in self.verdicts],
             "accepted": self.accepted,
             "reasons": list(self.reasons),
+            "needs_human_review": self.needs_human_review,
         }
+
+    @property
+    def needs_human_review(self) -> bool:
+        """Spec 16.2: a package below the judge threshold (or ungrounded) goes to a person."""
+        return not self.accepted
 
     def total(self, judge: str, language: str) -> int | None:
         for v in self.verdicts:

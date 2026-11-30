@@ -29,6 +29,8 @@ def test_template_package_is_grounded_and_accepted() -> None:
     p = reviewer.review(draft_for(team_hw(), "N-HW", 2))
     assert p.review.grounding["fa"].grounded and p.review.grounding["en"].grounded
     assert p.accepted and p.status == "accepted"
+    assert not p.review.needs_human_review
+    assert p.review.to_dict()["needs_human_review"] is False
     assert p.review.total("rule", "en") >= 18 and p.review.total("rule", "fa") >= 18
     assert len(adapter.results) == 2
 
@@ -72,6 +74,7 @@ def test_judge_rejection_rejects_the_package() -> None:
     )
     assert not p.accepted and p.status == "rejected"
     assert p.review.reasons == ("strict_fa:10/20", "strict_en:10/20")
+    assert p.review.needs_human_review
 
 
 def test_without_judge_only_grounding_counts() -> None:

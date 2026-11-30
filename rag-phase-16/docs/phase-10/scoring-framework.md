@@ -88,6 +88,10 @@ It is blind to meaning. Two correct numbers in swapped places look fine to it (c
 
 **LLM judge** (`LlmJudge`): renders the prompt for the output kind and sends system + user to `qwen3:8b` with Ollama `format: json`, temperature 0, seed 42, `num_ctx` 8192, `num_predict` 512 and a 180 s timeout. It parses the reply and applies the same policy. An unreadable or incomplete reply is asked again once with `retry_note`. A model failure becomes an `error` result, and `judge_all` stops after more than 2 consecutive failures. One 8B model at 8k context fits a 12 GB GPU, and no embedding model is loaded.
 
+### Judge report (spec 16.2)
+
+Every `JudgeResult` has `report` (`judging/domain/report.py`, also in `to_dict()["report"]`): `score`, `out_of`, `accepted` / `decision`, `explanation` (decision, total, policy reasons and the LLM judge's free-text issues), `missing_information` (unscored criteria, `items k/n` or `gaps k/n` below full, missing lead executors, no source evidence), `unsupported_claims`, `too_much_detail` (`too_long`), `too_little_detail` (completeness below its minimum or incomplete items/gaps/leads), `revision_suggestions`, `needs_human_review` and `actions`. A result that is not accepted (below the threshold, a criterion below its minimum, or an `error`) is always `needs_human_review` and lists the follow-ups that apply: `regenerate`, `request_more_detail`, `reduce_detail`, `add_source_citations`, `mark_for_human_review`. No extra model call is made. Transfer package reviews expose the same flag (`PackageReview.needs_human_review`).
+
 ## 6. Self-judging bias
 
 The judge is the same model that wrote the answers and summaries, so it may favour its own wording and miss its own mistakes. Mitigations in this kit:

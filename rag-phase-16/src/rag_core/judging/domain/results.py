@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from rag_core.judging.domain.cases import JudgeCase
 from rag_core.judging.domain.model import JudgeEvaluation, JudgeRubric
+from rag_core.judging.domain.report import JudgeReport, build_report
 from rag_core.judging.domain.threshold import Decision, PolicyOutcome
 
 
@@ -67,6 +68,17 @@ class JudgeResult:
         )
 
     @property
+    def report(self) -> JudgeReport:
+        """Spec 16.2 fields (score, accept/reject, explanation, review flags)."""
+        return build_report(
+            self.outcome, self.notes, free_text_notes=self.parse_mode != "rules"
+        )
+
+    @property
+    def needs_human_review(self) -> bool:
+        return not self.outcome.accepted
+
+    @property
     def accepted(self) -> bool:
         return self.outcome.accepted
 
@@ -109,4 +121,5 @@ class JudgeResult:
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
             "tags": list(self.tags),
+            "report": self.report.to_dict(),
         }

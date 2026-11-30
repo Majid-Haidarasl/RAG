@@ -5,6 +5,10 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Judge results carry a spec 16.2 `report` (score, accept/reject, explanation,
+  missing information, unsupported claims, too much / too little detail,
+  revision suggestions, follow-up actions) and `needs_human_review` when not
+  accepted; transfer package reviews expose `needs_human_review` too.
 - Live Q&A opens a `RetrievalSession` (`RetrievalQuery`, `RetrievedChunk`,
   `SimilarityScore`) per question and closes it grounded or abstained
   (`QaAnswer.session`, not serialized). Rule and LLM judges attach a
