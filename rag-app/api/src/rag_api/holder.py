@@ -7,6 +7,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Literal
 
+from rag_core.judging.domain.cases import SourceBlock
+from rag_core.qa.application.promote import PromoteResult
 from rag_core.qa.domain.model import QaAnswer, QaRequest
 
 from rag_api.errors import ApiError
@@ -44,6 +46,7 @@ class RuntimeHolder:
         self.ready_at: datetime | None = None
         self._thread: threading.Thread | None = None
         self._ask_lock = threading.Lock()
+        self._promote_lock = threading.Lock()
 
     def start(self, background: bool = True) -> None:
         self.state = "loading"
@@ -104,3 +107,15 @@ class RuntimeHolder:
             )
         with self._ask_lock:
             return runtime.service.ask(request)
+
+    def promote(
+        self,
+        answer: QaAnswer,
+        *,
+        sources: tuple[SourceBlock, ...] = (),
+    ) -> PromoteResult:
+        runtime = self.require()
+        if runtime.promote is None:
+            raise ApiError(503, "startup_failed", "promote service unavailable")
+        with self._promote_lock:
+            return runtime.promote.promote_judged(answer, sources=sources)

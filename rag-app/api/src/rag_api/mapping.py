@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import re
+
 from rag_core.ingestion.domain.catalog import lookup
-from rag_core.qa.domain.model import QaAnswer
+from rag_core.judging.domain.cases import SourceBlock
+from rag_core.qa.domain.citations import ParsedCitation, VerifiedCitation
+from rag_core.qa.domain.model import QaAnswer, QaStatus
 from rag_core.rag.domain.records import SourceRef, record_key
 from rag_core.shared_kernel.errors import NotFoundError
 from rag_core.shared_kernel.fact_ports import FactCheckResult
@@ -12,7 +16,14 @@ from rag_api.schemas import (
     AskResponse,
     CitationOut,
     EscalationOut,
+    PromoteRequest,
     SourceOut,
+)
+
+_CITE_DOC = re.compile(
+    r"(AR-[A-Z]{2,5}-\d{2,4}(?:-\d{2,4})?)"
+    r"(?:\s*§\s*(\d+))?",
+    re.IGNORECASE,
 )
 
 _HEADING_SEP = " > "
@@ -71,6 +82,60 @@ def source_out(
         excerpt=excerpt,
         cited=ref.label in cited_labels,
     )
+
+
+def _parse_citation_label(label: str) -> ParsedCitation:
+    raw = label.strip()
+    bracketed = raw if raw.startswith("[") else f"[{raw}]"
+    match = _CITE_DOC.search(raw)
+    if match is None:
+        return ParsedCitation(bracketed, "AR-UNK-000")
+    doc = match.group(1).upper()
+    order = int(match.group(2)) if match.group(2) else None
+    return ParsedCitation(bracketed, doc, order)
+
+
+def from_promote_request(body: PromoteRequest) -> tuple[QaAnswer, tuple[SourceBlock, ...]]:
+    citations = [
+        VerifiedCitation(
+            _parse_citation_label(item.label),
+            item.valid,
+            item.granularity or ("document" if item.valid else "none"),
+        )
+        for item in body.citations
+    ]
+    used_chunks = [
+        SourceRef(
+            document_id=src.document_id,
+            version=src.version,
+            language=src.language,
+            order=src.order,
+            heading_path=" > ".join(src.heading_path),
+            page=src.page,
+            paragraph=src.paragraph,
+        )
+        for src in body.sources
+    ]
+    blocks = tuple(
+        SourceBlock(
+            label=src.label,
+            text=src.excerpt,
+            document_id=src.document_id,
+            order=src.order,
+            language=src.language,
+        )
+        for src in body.sources
+    )
+    answer = QaAnswer(
+        question=body.question,
+        node=body.node_id,
+        language=body.language,
+        status=QaStatus(body.status),
+        text=body.text,
+        citations=citations,
+        used_chunks=used_chunks,
+    )
+    return answer, blocks
 
 
 def to_ask_response(answer: QaAnswer, runtime: RagRuntime) -> AskResponse:

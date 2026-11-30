@@ -104,6 +104,33 @@ export type AskResponse = {
   timings_s: Record<string, number>
 }
 
+export type PromoteRequest = {
+  question: string
+  node_id: string
+  text: string
+  language: 'fa' | 'en'
+  status: QaStatus
+  citations: CitationOut[]
+  sources: Array<{
+    label: string
+    document_id: string
+    version: string
+    language: string
+    order: number
+    excerpt: string
+    heading_path: string[]
+    page: number | null
+    paragraph: number | null
+  }>
+}
+
+export type PromoteResponse = {
+  document_id: string
+  version: string
+  source_answer_id: string
+  judge_total: number
+}
+
 export type ErrorBody = {
   code: string
   message: string

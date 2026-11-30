@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import AltRouteIcon from '@mui/icons-material/AltRoute'
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
 import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import CardHeader from '@mui/material/CardHeader'
@@ -11,10 +13,13 @@ import Chip from '@mui/material/Chip'
 import Stack from '@mui/material/Stack'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import type { AskResponse } from '../api/types'
+import { ApiError } from '../api/client'
+import { usePromote } from '../api/hooks'
+import type { AskResponse, PromoteResponse } from '../api/types'
+import { answerSourceId } from '../lib/answerId'
 import { formatCitationLabel, splitCitations } from '../lib/citations'
 import { toPersianDigits } from '../lib/digits'
-import { statusView, type StatusIcon } from '../lib/status'
+import { errorMessage, statusView, type StatusIcon } from '../lib/status'
 import { LtrText } from './LtrText'
 
 export type AnswerCardProps = {
@@ -45,6 +50,48 @@ export function AnswerCard({ answer, question, onCiteClick }: AnswerCardProps) {
   const total = answer.timings_s.total
   const totalFa =
     total != null ? toPersianDigits(String(total)) : null
+  const promote = usePromote()
+  const [promoteOk, setPromoteOk] = useState<PromoteResponse | null>(null)
+  const [promoteErr, setPromoteErr] = useState<string | null>(null)
+  const canPromote = answer.status === 'answered' && answer.grounded
+
+  const handlePromote = async () => {
+    setPromoteOk(null)
+    setPromoteErr(null)
+    try {
+      const answerId = await answerSourceId(answer.node_id, question, answer.text)
+      const language = answer.language === 'fa' || answer.language === 'en'
+        ? answer.language
+        : 'fa'
+      const result = await promote.mutateAsync({
+        answerId,
+        body: {
+          question,
+          node_id: answer.node_id,
+          text: answer.text,
+          language,
+          status: answer.status,
+          citations: answer.citations,
+          sources: answer.sources.map((source) => ({
+            label: source.label,
+            document_id: source.document_id,
+            version: source.version,
+            language: source.language,
+            order: source.order,
+            excerpt: source.excerpt,
+            heading_path: source.heading_path,
+            page: source.page,
+            paragraph: source.paragraph,
+          })),
+        },
+      })
+      setPromoteOk(result)
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? errorMessage(err) : 'ارتقا ناموفق بود'
+      setPromoteErr(message)
+    }
+  }
 
   return (
     <Card variant="outlined">
@@ -155,6 +202,39 @@ export function AnswerCard({ answer, question, onCiteClick }: AnswerCardProps) {
           ) : null}
           {totalFa != null ? `${totalFa} ثانیه` : null}
         </Typography>
+
+        {canPromote ? (
+          <Box sx={{ mt: 2 }}>
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={() => void handlePromote()}
+              disabled={promote.isPending}
+            >
+              {promote.isPending ? 'در حال ارتقا…' : 'ارتقا به دانش'}
+            </Button>
+            {promoteOk ? (
+              <Alert severity="success" sx={{ mt: 1 }}>
+                <Typography variant="body2">
+                  دانش ثبت شد
+                  {' · '}
+                  <LtrText>{promoteOk.document_id}</LtrText>
+                  {' · '}
+                  نسخه{' '}
+                  <LtrText>{promoteOk.version}</LtrText>
+                  {' · '}
+                  نمره داور{' '}
+                  {toPersianDigits(String(promoteOk.judge_total))}
+                </Typography>
+              </Alert>
+            ) : null}
+            {promoteErr ? (
+              <Alert severity="error" sx={{ mt: 1 }}>
+                <Typography variant="body2">{promoteErr}</Typography>
+              </Alert>
+            ) : null}
+          </Box>
+        ) : null}
       </CardContent>
     </Card>
   )

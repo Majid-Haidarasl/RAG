@@ -13,7 +13,7 @@ Pure standard library; no new dependencies.
 | Corpus run + PHASE 5 SUMMARY | `scripts/run_corpus_dedup.py` |
 | Tests | `tests/unit/knowledge/test_version_lifecycle.py`, `test_chunk_lifecycle.py`, `test_fingerprint.py`, `test_dedup.py`, `test_embedding_dedup.py`, `test_lifecycle_service.py`, `tests/unit/rag/test_embedding_dedup_factory.py` |
 
-`KnowledgeVersion` also carries optional `change_reason` and `diff_summary` (set when staging a draft, e.g. answer promotion).
+`KnowledgeVersion` also carries optional `change_reason`, `diff_summary`, and a `metadata` dict (set when staging a draft, e.g. answer promotion: `change_reason` like `promoted from answer qa:…`, metadata keys `source_answer_id` and `judge_total`).
 
 ## 1. Version lifecycle
 
@@ -28,7 +28,7 @@ Pure standard library; no new dependencies.
   FA and EN are *language versions of the same item*, each with an independent lifecycle.
 * `KnowledgeVersion` carries `tag` (`major.minor`), `language`, `status`,
   `file_sha256`, `effective_from`, `effective_to`, `supersedes`,
-  `change_reason`, `diff_summary`.
+  `change_reason`, `diff_summary`, `metadata`.
 * Compatibility with Phase 3: `VersionStatus.INACTIVE` is an enum alias of
   `SUPERSEDED`; `add_version()` still creates **and activates** in one step
   (it is `stage_draft()` + `activate()`).

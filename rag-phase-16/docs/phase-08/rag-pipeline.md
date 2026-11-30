@@ -14,6 +14,7 @@ Kit version 0.8.0. Phase 8 turns the Phase 4 chunks, the Phase 5 lifecycle and d
 | scope port | `rag/domain/ports.py` (`ScopePort`), ACL `rag/infrastructure/scope_acl.py` (`HierarchyScope`) |
 | records and filters | `rag/domain/records.py` (`ChunkRecord`, `SourceRef`, `SearchFilters`) |
 | Q&A | `qa/application/service.py` (`NodeScopedQaService`), `qa/domain/model.py` (`QaAnswer`, `QaStatus`) |
+| promote | `qa/application/promote.py` (`PromoteAnswer`); threshold from `rubric.yaml` `accept_total` or `qa.promote_min_judge_total`; factory `qa/infrastructure/promote_factory.py` |
 | citations | `qa/domain/citations.py` |
 | fact check | `qa/domain/fact_check.py` (`CitedFactValidator`, implements the Phase 3 `FactValidator` port) |
 | prompts | `config/prompts/qa/answer.yaml`, `config/prompts/qa/messages.yaml`, loader `qa/infrastructure/prompt_yaml.py` |

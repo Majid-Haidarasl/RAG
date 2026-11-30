@@ -3,9 +3,16 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
+from rag_core.judging.domain.ports import CaseJudge
+from rag_core.judging.domain.rule_judge import RuleBasedJudge
+from rag_core.judging.infrastructure.prompt_yaml import load_rubric
+from rag_core.knowledge.infrastructure.memory import InMemoryKnowledgeItemRepository
+from rag_core.qa.application.promote import PromoteAnswer
 from rag_core.qa.application.service import NodeScopedQaService, QaConfig
+from rag_core.qa.domain.fact_check import CitedFactValidator
 from rag_core.qa.domain.ports import ChatModelPort
 from rag_core.qa.domain.prompts import QaPromptSet
+from rag_core.qa.infrastructure.promote_factory import build_promote_answer, rubric_path
 from rag_core.qa.infrastructure.prompt_yaml import load_qa_prompts
 from rag_core.rag.application.corpus import CorpusIndexInput, build_corpus_records
 from rag_core.rag.application.indexing import IndexBuilder, IndexBuildReport, build_retriever
@@ -21,6 +28,7 @@ from rag_core.rag.infrastructure.ollama import (
 from rag_core.rag.infrastructure.scope_acl import HierarchyScope
 from rag_core.rag.infrastructure.sqlite_store import SqliteIndexStore
 
+from rag_api.fake_judge import FakeCaseJudge
 from rag_api.fake_models import FakeChatModel
 from rag_api.settings import ApiSettings
 
@@ -54,6 +62,8 @@ class RagRuntime:
     models: ModelStatus
     index: IndexBuildReport | None
     mode: str
+    promote: PromoteAnswer | None = None
+    knowledge_repo: InMemoryKnowledgeItemRepository | None = None
 
     @property
     def can_answer(self) -> bool:
@@ -163,9 +173,11 @@ def build_runtime(settings: ApiSettings) -> RagRuntime:
         rag.qa.evidence_min_vector,
         rag.qa.evidence_min_lexical,
         rag.qa.escalate_margin,
+        promote_min_judge_total=rag.qa.promote_min_judge_total,
     )
 
     index: IndexBuildReport | None = None
+    knowledge_repo = InMemoryKnowledgeItemRepository()
 
     if settings.model_mode == "fake":
         retriever = _lexical_retriever(corpus, rag)
@@ -187,6 +199,7 @@ def build_runtime(settings: ApiSettings) -> RagRuntime:
             qa_config,
             "fake",
         )
+        judge: CaseJudge = FakeCaseJudge()
     else:
         client, models = probe_models(rag)
         if not models.ready:
@@ -232,6 +245,15 @@ def build_runtime(settings: ApiSettings) -> RagRuntime:
                 qa_config,
                 rag.generation.model,
             )
+        rubric = load_rubric(rubric_path(root))
+        judge = RuleBasedJudge(rubric, CitedFactValidator())
+
+    promote = build_promote_answer(
+        knowledge_repo,
+        repo_root=root,
+        qa_settings=rag.qa,
+        judge=judge,
+    )
 
     return RagRuntime(
         rag=rag,
@@ -241,4 +263,6 @@ def build_runtime(settings: ApiSettings) -> RagRuntime:
         models=models,
         index=index,
         mode=retriever.mode,
+        promote=promote,
+        knowledge_repo=knowledge_repo,
     )

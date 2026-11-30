@@ -1,6 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { apiGet, apiPost } from './client'
-import type { AskRequest, AskResponse, HealthResponse, NodesResponse } from './types'
+import type {
+  AskRequest,
+  AskResponse,
+  HealthResponse,
+  NodesResponse,
+  PromoteRequest,
+  PromoteResponse,
+} from './types'
 
 export const queryKeys = {
   health: ['health'] as const,
@@ -27,5 +34,17 @@ export function useNodes(enabled: boolean) {
 export function useAsk() {
   return useMutation({
     mutationFn: (body: AskRequest) => apiPost<AskResponse>('/api/ask', body),
+  })
+}
+
+export function usePromote() {
+  return useMutation({
+    mutationFn: ({
+      answerId,
+      body,
+    }: {
+      answerId: string
+      body: PromoteRequest
+    }) => apiPost<PromoteResponse>(`/api/answers/${encodeURIComponent(answerId)}/promote`, body),
   })
 }

@@ -140,6 +140,7 @@ class KnowledgeVersion:
     supersedes: VersionTag | None = None
     change_reason: str = ""
     diff_summary: str = ""
+    metadata: dict[str, object] = field(default_factory=dict)
 
     def chunk_by_id(self, chunk_id: str) -> KnowledgeChunk:
         for chunk in self.chunks:
@@ -294,6 +295,7 @@ class KnowledgeItem:
         file_sha256: str = "",
         change_reason: str = "",
         diff_summary: str = "",
+        metadata: dict[str, object] | None = None,
     ) -> KnowledgeVersion:
         self._assert_chunks(chunks)
         if any(v.tag == version and v.language == language for v in self.versions):
@@ -313,6 +315,7 @@ class KnowledgeItem:
             supersedes=active.tag if active else latest,
             change_reason=change_reason,
             diff_summary=diff_summary,
+            metadata=dict(metadata or {}),
         )
         self.versions.append(draft)
         self.events.append(self._event("KnowledgeVersionDrafted", draft))
