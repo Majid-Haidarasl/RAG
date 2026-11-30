@@ -63,8 +63,11 @@ class QaSettings:
 
 @dataclass(frozen=True)
 class EmbeddingDedupSettings:
+    enabled: bool = False
     same_threshold: float = 0.92
     borderline_low: float = 0.75
+    prompt_dir: str = "config/prompts/knowledge"
+    prompt_id: str = "knowledge.embedding_dedup"
 
 
 @dataclass(frozen=True)

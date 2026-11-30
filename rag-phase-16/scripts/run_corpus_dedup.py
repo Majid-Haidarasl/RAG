@@ -38,9 +38,17 @@ from rag_core.knowledge.domain.dedup import (
     DuplicateFinder,
     TextRecord,
 )
+from rag_core.knowledge.domain.embedding_dedup import (
+    EmbeddingDedupBatchResult,
+    eligible_embedding_pairs,
+    exact_pair_keys,
+)
 from rag_core.knowledge.domain.fingerprint import guess_language
 from rag_core.knowledge.domain.model import ChunkStatus, VersionStatus
 from rag_core.rag.infrastructure.config import load_settings
+from rag_core.rag.infrastructure.embedding_dedup_factory import (
+    resolve_embedding_near_dedup,
+)
 from rag_core.rag.infrastructure.lvm_factory import LvmIngestWiring, resolve_lvm_ingest
 from rag_core.shared_kernel.identifiers import DocumentId
 
@@ -273,6 +281,11 @@ def main() -> int:
     parser.add_argument("--pytest-exit", default=None)
     parser.add_argument("--pytest-line", default=None)
     parser.add_argument("--python-version", default=None)
+    parser.add_argument(
+        "--enable-embedding-near-dedup",
+        action="store_true",
+        help="force embedding near-dedup on for this run (does not change rag.yaml)",
+    )
     args = parser.parse_args()
 
     root = find_root(args.root)
@@ -339,6 +352,35 @@ def main() -> int:
     t = time.perf_counter()
     doc_report = DuplicateFinder(doc_config).find(doc_records)
     timings["dedup_documents"] = time.perf_counter() - t
+
+    embedding_override = True if args.enable_embedding_near_dedup else None
+    emb_wiring = resolve_embedding_near_dedup(
+        rag, root, enabled_override=embedding_override
+    )
+    embedding_result: EmbeddingDedupBatchResult | None = None
+    t = time.perf_counter()
+    if emb_wiring.enabled and emb_wiring.service is not None:
+        emb_pairs = eligible_embedding_pairs(
+            doc_records, exact_pair_keys(doc_report.exact_groups)
+        )
+        embedding_result = emb_wiring.service.compare_cached(emb_pairs)
+    timings["dedup_embedding"] = time.perf_counter() - t
+    embedding_payload: dict[str, object] = {
+        "enabled": emb_wiring.enabled,
+        "prompt_id": emb_wiring.prompt_id or None,
+        "prompt_version": emb_wiring.prompt_version or None,
+        "docs_embedded": 0,
+        "pairs_scored": 0,
+        "llm_calls": 0,
+        "same_count": 0,
+        "same_pairs": [],
+    }
+    if embedding_result is not None:
+        embedding_payload.update(embedding_result.to_dict())
+        embedding_payload["enabled"] = True
+        embedding_payload["prompt_id"] = emb_wiring.prompt_id
+        embedding_payload["prompt_version"] = emb_wiring.prompt_version
+
     timings["total"] = sum(timings.values())
     pdfq = pdf_quality(official + derived, failures, root)
 
@@ -384,6 +426,7 @@ def main() -> int:
         "chunk_level_document_pairs": doc_pair_counts(chunk_report),
         "document_level": doc_report.to_dict(),
         "doc_level_config": doc_config.__dict__,
+        "embedding_near_dedup": embedding_payload,
         "pdf_text_quality": pdfq,
         "timings_s": {k: round(v, 3) for k, v in timings.items()},
         "pytest": {
@@ -469,6 +512,11 @@ def main() -> int:
         f"(rendition {doc_scope['overlap_pairs']['rendition']}, cross_document {doc_scope['overlap_pairs']['cross_document']})"
     )
     print(f"doc_level_bilingual_excluded: {doc_report.bilingual_pairs_excluded}")
+    print(f"embedding_near_dedup_enabled: {embedding_payload['enabled']}")
+    print(f"embedding_docs_embedded: {embedding_payload['docs_embedded']}")
+    print(f"embedding_pairs_scored: {embedding_payload['pairs_scored']}")
+    print(f"embedding_llm_calls: {embedding_payload['llm_calls']}")
+    print(f"embedding_same_count: {embedding_payload['same_count']}")
     print(
         f"pdf_engines: {', '.join(f'{k}={v}' for k, v in sorted(pdfq['engines'].items())) or 'none'}"
     )

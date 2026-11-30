@@ -52,8 +52,11 @@ qa:
 
 knowledge:
   embedding_dedup:
+    enabled: false                   # document-level embedding near-dedup in run_corpus_dedup
     same_threshold: 0.92             # cosine >= this → same (near-duplicate)
     borderline_low: 0.75             # cosine in [borderline_low, same_threshold) → LLM decide
+    prompt_dir: config/prompts/knowledge
+    prompt_id: knowledge.embedding_dedup
 
 index:
   path: .rag-index/phase-08.sqlite   # local cache, not committed

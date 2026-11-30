@@ -51,6 +51,7 @@ python scripts/run_corpus_dedup.py
   - شبه‌تکرار با MinHash/LSH و تأیید با Jaccard دقیق.
   - هم‌پوشانی با شمول شینگل‌ها.
   - جفت فارسی/انگلیسی یک سند هرگز تکرار حساب نمی‌شود.
+  - شبه‌تکرار با `embedding` (اختیاری، پیش‌فرض خاموش): سطح سند، فقط گزارش؛ prompt در `config/prompts/knowledge/embedding_dedup.yaml`.
 
 ## آستانه‌ها
 
@@ -67,6 +68,8 @@ python scripts/run_corpus_dedup.py
 | `src/rag_core/knowledge/domain/model.py` | چرخهٔ عمر نسخه و قطعه، رویدادهای دامنه |
 | `src/rag_core/knowledge/domain/fingerprint.py` | نرمال‌سازی، شینگل، MinHash، LSH |
 | `src/rag_core/knowledge/domain/dedup.py` | قواعد تکرار دقیق، شبه‌تکرار و هم‌پوشانی |
+| `src/rag_core/knowledge/domain/embedding_dedup.py` | شبه‌تکرار با کسینوس و مدل گفتگو (گزارش‌محور) |
+| `src/rag_core/rag/infrastructure/embedding_dedup_factory.py` | سیم‌کشی تنظیمات و سرویس محلی تعبیه |
 | `src/rag_core/knowledge/application/lifecycle.py` | نگاشت خروجی ورود سند به چرخهٔ عمر |
 | `docs/phase-05/versioning-and-dedup.md` | طراحی، آستانه‌ها و یافته‌ها |
 | `docs/phase-05/pdf-text-extraction.md` | اصلاح ۰.۵.۱ استخراج متن PDF فارسی |
