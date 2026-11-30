@@ -55,7 +55,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   below_threshold: 'نمره داور برای ارتقا کافی نیست',
   already_promoted: 'این پاسخ پیش‌تر به دانش ارتقا یافته است',
   not_grounded: 'پاسخ مستند نیست و قابل ارتقا نیست',
-  answer_id_mismatch: 'شناسه پاسخ با محتوا هم‌خوان نیست',
+  answer_not_found: 'شناسه پاسخ یافت نشد یا منقضی شده است',
 }
 
 export function errorMessage(err: ApiError): string {
@@ -63,7 +63,7 @@ export function errorMessage(err: ApiError): string {
     err.code === 'below_threshold' ||
     err.code === 'already_promoted' ||
     err.code === 'not_grounded' ||
-    err.code === 'answer_id_mismatch'
+    err.code === 'answer_not_found'
   ) {
     return err.message || ERROR_MESSAGES[err.code] || 'خطای غیرمنتظره'
   }

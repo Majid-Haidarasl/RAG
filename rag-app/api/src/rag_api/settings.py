@@ -24,6 +24,8 @@ class ApiSettings(BaseSettings):
         default=False,
         validation_alias=AliasChoices("RAG_API_DOCS", "docs_enabled"),
     )
+    answer_store_max_size: int = 256
+    answer_store_ttl_s: float = 3600.0
 
     @property
     def rag_config_path(self) -> Path:

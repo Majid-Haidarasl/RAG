@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import re
+import copy
 
 from rag_core.ingestion.domain.catalog import lookup
 from rag_core.judging.domain.cases import SourceBlock
-from rag_core.qa.domain.citations import ParsedCitation, VerifiedCitation
-from rag_core.qa.domain.model import QaAnswer, QaStatus
+from rag_core.qa.domain.citations import ParsedCitation, VerifiedCitation, parse_citations
+from rag_core.qa.domain.model import QaAnswer
 from rag_core.rag.domain.records import SourceRef, record_key
 from rag_core.shared_kernel.errors import NotFoundError
 from rag_core.shared_kernel.fact_ports import FactCheckResult
@@ -16,15 +16,8 @@ from rag_api.schemas import (
     AskResponse,
     CitationOut,
     EscalationOut,
-    PromoteRequest,
     RelatedOut,
     SourceOut,
-)
-
-_CITE_DOC = re.compile(
-    r"(AR-[A-Z]{2,5}-\d{2,4}(?:-\d{2,4})?)"
-    r"(?:\s*§\s*(\d+))?",
-    re.IGNORECASE,
 )
 
 _HEADING_SEP = " > "
@@ -85,61 +78,72 @@ def source_out(
     )
 
 
-def _parse_citation_label(label: str) -> ParsedCitation:
-    raw = label.strip()
-    bracketed = raw if raw.startswith("[") else f"[{raw}]"
-    match = _CITE_DOC.search(raw)
-    if match is None:
-        return ParsedCitation(bracketed, "AR-UNK-000")
-    doc = match.group(1).upper()
-    order = int(match.group(2)) if match.group(2) else None
-    return ParsedCitation(bracketed, doc, order)
-
-
-def from_promote_request(body: PromoteRequest) -> tuple[QaAnswer, tuple[SourceBlock, ...]]:
-    citations = [
-        VerifiedCitation(
-            _parse_citation_label(item.label),
-            item.valid,
-            item.granularity or ("document" if item.valid else "none"),
+def source_blocks_for_answer(
+    answer: QaAnswer, runtime: RagRuntime
+) -> tuple[SourceBlock, ...]:
+    """Full server-side record text for judging (not display-truncated excerpts)."""
+    blocks: list[SourceBlock] = []
+    for ref in answer.used_chunks:
+        key = record_key(ref.document_id, ref.version, ref.language, ref.order)
+        try:
+            text = runtime.retriever.store.get(key).text
+        except NotFoundError:
+            text = ""
+        blocks.append(
+            SourceBlock(
+                label=ref.label,
+                text=text,
+                document_id=ref.document_id,
+                order=ref.order,
+                language=ref.language,
+            )
         )
-        for item in body.citations
-    ]
-    used_chunks = [
-        SourceRef(
-            document_id=src.document_id,
-            version=src.version,
-            language=src.language,
-            order=src.order,
-            heading_path=" > ".join(src.heading_path),
-            page=src.page,
-            paragraph=src.paragraph,
-        )
-        for src in body.sources
-    ]
-    blocks = tuple(
-        SourceBlock(
-            label=src.label,
-            text=src.excerpt,
-            document_id=src.document_id,
-            order=src.order,
-            language=src.language,
-        )
-        for src in body.sources
-    )
-    answer = QaAnswer(
-        question=body.question,
-        node=body.node_id,
-        language=body.language,
-        status=QaStatus(body.status),
-        text=body.text,
-        citations=citations,
-        used_chunks=used_chunks,
-    )
-    return answer, blocks
+    return tuple(blocks)
 
 
-def to_ask_response(answer: QaAnswer, runtime: RagRuntime) -> AskResponse:
+def _source_matches(block: SourceBlock, cit: ParsedCitation) -> bool:
+    if block.document_id != cit.document_id:
+        return False
+    if cit.order is not None and block.order != cit.order:
+        return False
+    return not (cit.language is not None and block.language != cit.language)
+
+
+def recheck_citations(
+    answer: QaAnswer, sources: tuple[SourceBlock, ...]
+) -> QaAnswer:
+    """Re-verify citations in ``answer.text`` against stored server sources."""
+    verified: list[VerifiedCitation] = []
+    for cit in parse_citations(answer.text):
+        matches = [block for block in sources if _source_matches(block, cit)]
+        if matches:
+            verified.append(
+                VerifiedCitation(
+                    cit,
+                    True,
+                    "chunk" if cit.order is not None else "document",
+                    tuple(block.label for block in matches),
+                )
+            )
+            continue
+        same_doc = any(block.document_id == cit.document_id for block in sources)
+        reason = (
+            "section not in retrieved context"
+            if same_doc
+            else "document not in retrieved context"
+        )
+        verified.append(VerifiedCitation(cit, False, "none", (), reason))
+    out = copy.deepcopy(answer)
+    out.citations = verified
+    return out
+
+
+def to_ask_response(
+    answer: QaAnswer,
+    runtime: RagRuntime,
+    *,
+    answer_id: str | None = None,
+) -> AskResponse:
     cited_labels = {
         _strip_lang_suffix(label)
         for citation in answer.citations
@@ -164,6 +168,7 @@ def to_ask_response(answer: QaAnswer, runtime: RagRuntime) -> AskResponse:
         language=answer.language,
         node_id=answer.node,
         node_name_fa=node_name_fa(runtime, answer.node),
+        answer_id=answer_id,
         citations=[
             CitationOut(
                 label=citation.citation.label,

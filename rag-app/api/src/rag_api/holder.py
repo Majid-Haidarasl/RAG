@@ -8,9 +8,10 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from rag_core.judging.domain.cases import SourceBlock
-from rag_core.qa.application.promote import PromoteResult
+from rag_core.qa.application.promote import PromoteResult, answer_source_id
 from rag_core.qa.domain.model import QaAnswer, QaRequest
 
+from rag_api.answer_store import AnswerStore, StoredAnswer
 from rag_api.errors import ApiError
 from rag_api.runtime import RagRuntime, build_runtime
 from rag_api.settings import ApiSettings
@@ -47,6 +48,10 @@ class RuntimeHolder:
         self._thread: threading.Thread | None = None
         self._ask_lock = threading.Lock()
         self._promote_lock = threading.Lock()
+        self.answers = AnswerStore(
+            max_size=settings.answer_store_max_size,
+            ttl_s=settings.answer_store_ttl_s,
+        )
 
     def start(self, background: bool = True) -> None:
         self.state = "loading"
@@ -107,6 +112,20 @@ class RuntimeHolder:
             )
         with self._ask_lock:
             return runtime.service.ask(request)
+
+    def remember_answered(
+        self,
+        answer: QaAnswer,
+        sources: tuple[SourceBlock, ...],
+        *,
+        created_at: datetime | None = None,
+    ) -> str:
+        answer_id = answer_source_id(answer)
+        self.answers.put(answer_id, answer, sources, created_at=created_at)
+        return answer_id
+
+    def load_answer(self, answer_id: str) -> StoredAnswer | None:
+        return self.answers.get(answer_id)
 
     def promote(
         self,

@@ -7,6 +7,7 @@ export const answeredAsk: AskResponse = {
   language: 'fa',
   node_id: 'N-ADM-HR',
   node_name_fa: 'منابع انسانی',
+  answer_id: 'qa:0123456789abcdef',
   citations: [
     { label: 'AR-HR-005 §12', valid: true, granularity: 'section', reason: null },
     { label: 'AR-HR-005 §13', valid: true, granularity: 'section', reason: null },
@@ -77,6 +78,7 @@ export const outOfScopeAsk: AskResponse = {
   language: 'fa',
   node_id: 'N-SW-WEB',
   node_name_fa: 'توسعه وب',
+  answer_id: null,
   citations: [],
   sources: [],
   related: { documents: [], issues: [], executors: [] },

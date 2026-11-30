@@ -4,21 +4,20 @@ import logging
 from typing import Annotated, Literal
 
 import rag_core
-from fastapi import APIRouter, Depends, Request
-from rag_core.qa.application.promote import answer_source_id
+from fastapi import APIRouter, Body, Depends, Request
 from rag_core.qa.domain.errors import (
     AlreadyPromotedError,
     BelowJudgeThresholdError,
     NotGroundedError,
 )
-from rag_core.qa.domain.model import QaRequest
+from rag_core.qa.domain.model import QaRequest, QaStatus
 from rag_core.rag.infrastructure.ollama import OllamaError, OllamaUnavailable
 from rag_core.shared_kernel.errors import InvariantError
 
 from rag_api import __version__ as api_version
 from rag_api.errors import ApiError
 from rag_api.holder import RuntimeHolder
-from rag_api.mapping import from_promote_request, to_ask_response
+from rag_api.mapping import recheck_citations, source_blocks_for_answer, to_ask_response
 from rag_api.runtime import RagRuntime
 from rag_api.schemas import (
     AskRequest,
@@ -176,32 +175,38 @@ def ask(body: AskRequest, holder: HolderDep) -> AskResponse:
     except InvariantError as exc:
         raise ApiError(422, "validation_error", str(exc)) from exc
 
+    answer_id: str | None = None
+    if answer.status is QaStatus.ANSWERED:
+        sources = source_blocks_for_answer(answer, runtime)
+        answer_id = holder.remember_answered(answer, sources)
+
     logger.info(
         "ask node=%s status=%s total_s=%.3f",
         body.node_id,
         answer.status.value,
         answer.timings_s.get("total", 0.0),
     )
-    return to_ask_response(answer, runtime)
+    return to_ask_response(answer, runtime, answer_id=answer_id)
 
 
 @router.post("/answers/{answer_id}/promote", response_model=PromoteResponse)
 def promote_answer(
-    answer_id: str, body: PromoteRequest, holder: HolderDep
+    answer_id: str,
+    holder: HolderDep,
+    body: Annotated[PromoteRequest | None, Body()] = None,
 ) -> PromoteResponse:
-    runtime = holder.require()
-    if not runtime.scope.exists(body.node_id):
-        raise ApiError(404, "unknown_node", f"unknown node {body.node_id}")
-    answer, sources = from_promote_request(body)
-    expected_id = answer_source_id(answer)
-    if answer_id != expected_id:
+    _ = body  # optional / ignored; promote uses only the server-side store
+    holder.require()
+    stored = holder.load_answer(answer_id)
+    if stored is None:
         raise ApiError(
-            422,
-            "answer_id_mismatch",
-            f"answer_id {answer_id!r} does not match reconstructed answer {expected_id!r}",
+            404,
+            "answer_not_found",
+            f"unknown or expired answer_id {answer_id!r}",
         )
+    answer = recheck_citations(stored.answer, stored.sources)
     try:
-        result = holder.promote(answer, sources=sources)
+        result = holder.promote(answer, sources=stored.sources)
     except AlreadyPromotedError as exc:
         raise ApiError(
             409,
