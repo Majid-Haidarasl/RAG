@@ -10,12 +10,25 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from itertools import combinations
 from typing import Protocol
 
+from rag_core.knowledge.domain.dedup import (
+    ExactGroup,
+    TextRecord,
+    is_bilingual_pair,
+)
 from rag_core.rag.domain.vector import cosine
 from rag_core.shared_kernel.errors import InvariantError
 
 _FENCE_RE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
+
+DEFAULT_SYSTEM = (
+    "You decide whether two knowledge texts are near-duplicates of the same content. "
+    "Reply with one JSON object only: {\"verdict\": \"same\"} or {\"verdict\": \"different\"}."
+)
+# Back-compat alias for callers/tests that still import SYSTEM.
+SYSTEM = DEFAULT_SYSTEM
 
 
 @dataclass(frozen=True)
@@ -59,6 +72,25 @@ class DedupDecision:
         }
 
 
+@dataclass(frozen=True)
+class EmbeddingDedupBatchResult:
+    decisions: list[DedupDecision]
+    docs_embedded: int
+    pairs_scored: int
+    llm_calls: int
+    same_count: int
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "docs_embedded": self.docs_embedded,
+            "pairs_scored": self.pairs_scored,
+            "llm_calls": self.llm_calls,
+            "same_count": self.same_count,
+            "same_pairs": [d.to_dict() for d in self.decisions if d.verdict == "same"],
+            "decisions": [d.to_dict() for d in self.decisions],
+        }
+
+
 class EmbedderPort(Protocol):
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
@@ -67,10 +99,40 @@ class DedupChatPort(Protocol):
     def generate(self, system: str, user: str) -> object: ...
 
 
-SYSTEM = (
-    "You decide whether two knowledge texts are near-duplicates of the same content. "
-    "Reply with one JSON object only: {\"verdict\": \"same\"} or {\"verdict\": \"different\"}."
-)
+def _pair_key(a: str, b: str) -> tuple[str, str]:
+    return (a, b) if a <= b else (b, a)
+
+
+def exact_pair_keys(exact_groups: list[ExactGroup]) -> set[tuple[str, str]]:
+    """All unordered member pairs covered by exact duplicate groups."""
+    out: set[tuple[str, str]] = set()
+    for group in exact_groups:
+        for a, b in combinations(group.members, 2):
+            out.add(_pair_key(a, b))
+    return out
+
+
+def eligible_embedding_pairs(
+    records: list[TextRecord],
+    exact_pairs: set[tuple[str, str]],
+) -> list[TextPair]:
+    """Document pairs for embedding near-dedup (same exclusions as DuplicateFinder)."""
+    by_key = {r.key: r for r in records}
+    if len(by_key) != len(records):
+        raise InvariantError("record keys must be unique")
+    pairs: list[TextPair] = []
+    for a, b in combinations(sorted(by_key), 2):
+        left, right = by_key[a], by_key[b]
+        if left.source == right.source:
+            continue
+        if is_bilingual_pair(left, right):
+            continue
+        if _pair_key(a, b) in exact_pairs:
+            continue
+        pairs.append(
+            TextPair(left.key, right.key, left.text, right.text)
+        )
+    return pairs
 
 
 def _parse_verdict(raw: str) -> str:
@@ -95,24 +157,35 @@ class EmbeddingNearDedup:
     embedder: EmbedderPort
     chat: DedupChatPort | None = None
     config: EmbeddingDedupConfig = field(default_factory=EmbeddingDedupConfig)
+    system: str = DEFAULT_SYSTEM
 
-    def decide_pair(self, pair: TextPair) -> DedupDecision:
-        vectors = self.embedder.embed([pair.text_left, pair.text_right])
-        if len(vectors) != 2:
-            raise InvariantError("embedder must return one vector per text")
-        score = float(cosine(vectors[0], vectors[1]))
+    def _decide_from_score(
+        self, pair: TextPair, score: float
+    ) -> tuple[DedupDecision, bool]:
+        """Return (decision, used_llm)."""
         if score >= self.config.same_threshold:
-            return DedupDecision(
-                pair.left, pair.right, score, "same", "cosine", "above same_threshold"
+            return (
+                DedupDecision(
+                    pair.left,
+                    pair.right,
+                    score,
+                    "same",
+                    "cosine",
+                    "above same_threshold",
+                ),
+                False,
             )
         if score < self.config.borderline_low:
-            return DedupDecision(
-                pair.left,
-                pair.right,
-                score,
-                "different",
-                "cosine",
-                "below borderline_low",
+            return (
+                DedupDecision(
+                    pair.left,
+                    pair.right,
+                    score,
+                    "different",
+                    "cosine",
+                    "below borderline_low",
+                ),
+                False,
             )
         if self.chat is None:
             raise InvariantError(
@@ -123,12 +196,53 @@ class EmbeddingNearDedup:
             f"Text B ({pair.right}):\n{pair.text_right}\n\n"
             'Return {"verdict": "same"} or {"verdict": "different"}.'
         )
-        result = self.chat.generate(SYSTEM, user)
+        result = self.chat.generate(self.system, user)
         raw = result.text if hasattr(result, "text") else str(result)
         verdict = _parse_verdict(raw)
-        return DedupDecision(
-            pair.left, pair.right, score, verdict, "llm", "borderline band"
+        return (
+            DedupDecision(
+                pair.left, pair.right, score, verdict, "llm", "borderline band"
+            ),
+            True,
         )
+
+    def decide_pair(self, pair: TextPair) -> DedupDecision:
+        vectors = self.embedder.embed([pair.text_left, pair.text_right])
+        if len(vectors) != 2:
+            raise InvariantError("embedder must return one vector per text")
+        score = float(cosine(vectors[0], vectors[1]))
+        decision, _ = self._decide_from_score(pair, score)
+        return decision
 
     def compare(self, pairs: list[TextPair]) -> list[DedupDecision]:
         return [self.decide_pair(p) for p in pairs]
+
+    def compare_cached(self, pairs: list[TextPair]) -> EmbeddingDedupBatchResult:
+        """Embed each unique id once, score all pairs from the vector cache."""
+        if not pairs:
+            return EmbeddingDedupBatchResult([], 0, 0, 0, 0)
+        texts_by_id: dict[str, str] = {}
+        for pair in pairs:
+            texts_by_id.setdefault(pair.left, pair.text_left)
+            texts_by_id.setdefault(pair.right, pair.text_right)
+        ids = sorted(texts_by_id)
+        vectors = self.embedder.embed([texts_by_id[i] for i in ids])
+        if len(vectors) != len(ids):
+            raise InvariantError("embedder must return one vector per text")
+        by_id = dict(zip(ids, vectors, strict=True))
+        decisions: list[DedupDecision] = []
+        llm_calls = 0
+        for pair in pairs:
+            score = float(cosine(by_id[pair.left], by_id[pair.right]))
+            decision, used_llm = self._decide_from_score(pair, score)
+            if used_llm:
+                llm_calls += 1
+            decisions.append(decision)
+        same_count = sum(1 for d in decisions if d.verdict == "same")
+        return EmbeddingDedupBatchResult(
+            decisions=decisions,
+            docs_embedded=len(ids),
+            pairs_scored=len(pairs),
+            llm_calls=llm_calls,
+            same_count=same_count,
+        )

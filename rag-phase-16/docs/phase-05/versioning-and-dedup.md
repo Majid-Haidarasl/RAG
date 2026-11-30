@@ -8,10 +8,10 @@ Pure standard library; no new dependencies.
 | Lifecycle (aggregate) | `src/rag_core/knowledge/domain/model.py` |
 | Fingerprints (normalize, word/char shingles, MinHash, LSH) | `src/rag_core/knowledge/domain/fingerprint.py` |
 | Duplicate / near-duplicate / overlap rules | `src/rag_core/knowledge/domain/dedup.py` |
-| Embedding near-dedup (cosine + LLM band) | `src/rag_core/knowledge/domain/embedding_dedup.py`; thresholds in `config/rag.yaml` → `knowledge.embedding_dedup` |
+| Embedding near-dedup (cosine + LLM band) | `src/rag_core/knowledge/domain/embedding_dedup.py`; factory `src/rag_core/rag/infrastructure/embedding_dedup_factory.py`; prompt `config/prompts/knowledge/embedding_dedup.yaml`; settings `config/rag.yaml` → `knowledge.embedding_dedup` |
 | Ingestion → lifecycle mapping | `src/rag_core/knowledge/application/lifecycle.py` |
 | Corpus run + PHASE 5 SUMMARY | `scripts/run_corpus_dedup.py` |
-| Tests | `tests/unit/knowledge/test_version_lifecycle.py`, `test_chunk_lifecycle.py`, `test_fingerprint.py`, `test_dedup.py`, `test_embedding_dedup.py`, `test_lifecycle_service.py` |
+| Tests | `tests/unit/knowledge/test_version_lifecycle.py`, `test_chunk_lifecycle.py`, `test_fingerprint.py`, `test_dedup.py`, `test_embedding_dedup.py`, `test_lifecycle_service.py`, `tests/unit/rag/test_embedding_dedup_factory.py` |
 
 `KnowledgeVersion` also carries optional `change_reason` and `diff_summary` (set when staging a draft, e.g. answer promotion).
 
@@ -165,11 +165,31 @@ Two passes run per corpus:
   ID, class, owner, version lines) of same-family documents are reported, not
   suppressed.
 
-## 6. Decisions
+## 6. Embedding near-dedup (optional, report-only)
+
+Config block `knowledge.embedding_dedup` in `config/rag.yaml`:
+
+| Key | Default | Role |
+|---|---|---|
+| `enabled` | `false` | Master switch; when false, corpus dedup behaves exactly as before |
+| `same_threshold` | `0.92` | Cosine ≥ this → `same` without LLM |
+| `borderline_low` | `0.75` | Cosine in `[borderline_low, same_threshold)` → LLM judge |
+| `prompt_dir` / `prompt_id` | `config/prompts/knowledge` / `knowledge.embedding_dedup` | Borderline system prompt |
+
+Embed/chat models come from `embedding.model` (`bge-m3:latest`) and `generation.model` (`qwen3:8b`). Composition is `resolve_embedding_near_dedup` (same soft-fail style as LVM): if enabled but Ollama or either model is missing, one warning is logged and the run continues without embedding near-dedup.
+
+**Where it runs:** only `scripts/run_corpus_dedup.py`, after the document-level hash/shingle `DuplicateFinder` pass. `KnowledgeLifecycleService` does not run dedup. Force one run without editing the committed default with `--enable-embedding-near-dedup`.
+
+**Pairs:** document-level exhaustive over eligible `doc_records`. Same exclusions as `DuplicateFinder` (same source file, bilingual FA/EN of one document id). Pairs already in document-level exact groups are skipped. Each document text is embedded once (vectors cached); every eligible pair gets a cosine; the LLM is called only for the borderline band.
+
+**Policy:** report-only — findings go into `embedding_near_dedup` in the Phase 5 JSON and SUMMARY counters (`embedding_docs_embedded`, `embedding_pairs_scored`, `embedding_llm_calls`, `embedding_same_count`). No `duplicate_of` mark, no skip, no new knowledge version.
+
+## 7. Decisions
 
 1. Dedup lives in the Knowledge domain as pure functions over `TextRecord`s;
    the ingestion context only supplies text. There is no persistence yet (in-memory repository).
-2. Thresholds are configuration (`DedupConfig`), not constants spread in code.
+2. Thresholds are configuration (`DedupConfig` / `knowledge.embedding_dedup`), not constants spread in code.
 3. Near-dup candidates are always verified with exact Jaccard: no false positives from MinHash.
 4. Derived renditions take part in dedup only; they never create knowledge versions.
 5. Dates: the corpus is effective from 2024-10-01 (catalog 1403-07); the simulated update from 2026-11-11 (۱۴۰۵/۰۸/۲۰).
+6. Embedding near-dedup is optional and report-only; default `enabled: false`.

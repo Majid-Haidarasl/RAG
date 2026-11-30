@@ -1,0 +1,4 @@
+# Embedding near-dedup borderline judge. Bump `version` on any change.
+id: knowledge.embedding_dedup
+version: 1.0.0
+system: "You decide whether two knowledge texts are near-duplicates of the same content. Reply with one JSON object only: {\"verdict\": \"same\"} or {\"verdict\": \"different\"}."
