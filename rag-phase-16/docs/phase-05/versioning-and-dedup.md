@@ -114,6 +114,10 @@ Every finding has a **scope**:
 LSH quality is measured on every run. The overlap index also computes exact
 Jaccard for its candidates; `lsh_recall = near_pairs / reference_near_pairs`.
 
+### 4.3 Same content, different metadata (spec 7.7)
+
+With `DedupConfig(compare_metadata=True)` (on for the document-level run of `scripts/run_corpus_dedup.py`), every exact or near pair is compared on its metadata: document id, version, and the shared fields of `DEDUP_METADATA_FIELDS` (`owning_node`, `doc_type`, `title_fa`, `title_en`, `version_status`, `date_gregorian`, `confidentiality`). A pair that disagrees on any of them is a `MetadataDuplicate` (in `metadata_duplicates` with each differing field and both values). Renditions of one document (same id and language, other file format) with equal metadata are not reported; the file format is not item metadata. Bilingual pairs stay excluded. Chunk-level runs leave the check off, because shared boilerplate chunks across documents would all differ by document id.
+
 ## 5. Corpus results (0.5.1)
 
 Test system: Ubuntu 24.04.5 LTS, Python 3.12.3 (GPU not used by the tests); project at `~/Desktop/RAG`.

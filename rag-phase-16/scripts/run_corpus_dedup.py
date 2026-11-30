@@ -35,10 +35,12 @@ from rag_core.ingestion.domain.model import IngestedDocument
 from rag_core.ingestion.infrastructure.pipeline import ingest_file
 from rag_core.knowledge.application.lifecycle import KnowledgeLifecycleService
 from rag_core.knowledge.domain.dedup import (
+    DEDUP_METADATA_FIELDS,
     DedupConfig,
     DedupReport,
     DuplicateFinder,
     TextRecord,
+    metadata_items,
 )
 from rag_core.knowledge.domain.embedding_dedup import (
     EmbeddingDedupBatchResult,
@@ -115,7 +117,14 @@ def to_records(
         if doc.text.strip():
             doc_records.append(
                 TextRecord(
-                    source, doc.document_id, lang, source, doc.text, file_format=fmt
+                    source,
+                    doc.document_id,
+                    lang,
+                    source,
+                    doc.text,
+                    version=str(doc.metadata.get("version") or ""),
+                    file_format=fmt,
+                    metadata=metadata_items(doc.metadata, DEDUP_METADATA_FIELDS),
                 )
             )
     return chunk_records, doc_records
@@ -349,7 +358,11 @@ def main() -> int:
     chunk_report = finder.find(chunk_records)
     timings["dedup_chunks"] = time.perf_counter() - t
     doc_config = DedupConfig(
-        shingle_mode="char", char_k=5, exhaustive=True, containment_threshold=0.80
+        shingle_mode="char",
+        char_k=5,
+        exhaustive=True,
+        containment_threshold=0.80,
+        compare_metadata=True,
     )
     t = time.perf_counter()
     doc_report = DuplicateFinder(doc_config).find(doc_records)
