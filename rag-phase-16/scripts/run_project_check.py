@@ -38,7 +38,7 @@ import json
 import sys
 import time
 import traceback
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 ROOT_CANDIDATE = Path(__file__).resolve().parents[1]
@@ -115,6 +115,9 @@ from rag_core.rag.infrastructure.ollama import (
 from rag_core.research_gaps.application.services import GapReport, GapService
 from rag_core.research_gaps.domain.rules import GapRuleBook
 from rag_core.research_gaps.infrastructure.inputs_acl import build_inputs, ike_items
+from rag_core.research_gaps.infrastructure.quality_sources import (
+    load_quality_gap_payload,
+)
 from rag_core.shared_kernel.errors import DomainError
 from rag_core.transfer.infrastructure.sources_acl import document_versions
 
@@ -159,7 +162,7 @@ def mean(values: list[float]) -> float | None:
 
 
 def ike_digest(root: Path, settings: RagSettings, corpus, org, issues, case_id: str):
-    """Phase 9 offline IKE graph of the case -> digest (leads and knowledge lacks per sub-issue)."""
+    """Phase 9 offline IKE graph of the case -> digest, executors, graph."""
     teams = HierarchyTeamDirectory(org)
     loaded = load_executor_registry(root / "data" / "executors", teams)
     executors = loaded.executors
@@ -178,7 +181,7 @@ def ike_digest(root: Path, settings: RagSettings, corpus, org, issues, case_id: 
         min_vector=settings.qa.evidence_min_vector,
     )
     graph = ike.build(view, referrals_by_item(plans, executors), ike.compare(view))
-    return digest(view, graph), executors
+    return digest(view, graph), executors, graph
 
 
 def probe_ollama(
@@ -337,6 +340,7 @@ def main() -> int:
     issues: list = []
     executors: list = []
     ike = None
+    ike_graph = None
     if org is None:
         errors.append(f"registry invalid: {len(loaded.report.errors)} error(s)")
     else:
@@ -348,7 +352,7 @@ def main() -> int:
             errors.append("issues: the issue registry did not load")
         else:
             try:
-                ike, executors = ike_digest(
+                ike, executors, ike_graph = ike_digest(
                     root, settings, corpus, org, issues, pset.case
                 )
             except Exception as exc:  # noqa: BLE001 - reported as a failed check
@@ -394,9 +398,29 @@ def main() -> int:
         overview = tracking.overview()
         matrix = tracking.matrix()
 
-        # ---- research-gap rules
+        # ---- research-gap rules (OD/CF/JT/LC via shared quality loader)
+        as_of: date | None = pset.as_of
+        if as_of is None:
+            errors.append("projects: gap_thresholds.as_of is required for OD age_days")
+        quality = load_quality_gap_payload(
+            root=root,
+            as_of=as_of or date.min,
+            knowledge_items=corpus.items if as_of is not None else (),
+            ike_graph=ike_graph,
+            issues=issues,
+        )
         report = GapService(GapRuleBook(pset.gap_rules)).detect(
-            build_inputs(registry, issues, ike_items(ike))
+            build_inputs(
+                registry,
+                issues,
+                ike_items(ike),
+                as_of=as_of,
+                thresholds=pset.gap_thresholds,
+                knowledge_ages=quality.knowledge_ages,
+                conflicts=quality.conflicts,
+                judge_scores=quality.judge_scores,
+                confidences=quality.confidences,
+            )
         )
 
         # ---- prioritization

@@ -39,7 +39,7 @@ import sys
 import time
 import traceback
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 ROOT_CANDIDATE = Path(__file__).resolve().parents[1]
@@ -99,6 +99,9 @@ from rag_core.rag.infrastructure.ollama import (
 from rag_core.research_gaps.application.services import GapReport, GapService
 from rag_core.research_gaps.domain.rules import GapRuleBook
 from rag_core.research_gaps.infrastructure.inputs_acl import build_inputs, ike_items
+from rag_core.research_gaps.infrastructure.quality_sources import (
+    load_quality_gap_payload,
+)
 from rag_core.rfp.application.services import RfpRun, RfpService
 from rag_core.rfp.domain.advice import (
     AiReply,
@@ -380,6 +383,7 @@ def main() -> int:
     issues: list = []
     executors: list = []
     ike = None
+    ike_graph = None
     if org is None:
         errors.append(f"registry invalid: {len(loaded.report.errors)} error(s)")
     else:
@@ -392,7 +396,7 @@ def main() -> int:
             errors.append("issues: the issue registry did not load")
         else:
             try:
-                ike, executors = ike_digest(
+                ike, executors, ike_graph = ike_digest(
                     root, settings, corpus, org, issues, pset.case
                 )
             except Exception as exc:  # noqa: BLE001 - reported as a failed check
@@ -407,8 +411,28 @@ def main() -> int:
     report = GapReport()
     ranking = None
     if project_registry is not None and issues:
+        as_of: date | None = pset.as_of
+        if as_of is None:
+            errors.append("projects: gap_thresholds.as_of is required for OD age_days")
+        quality = load_quality_gap_payload(
+            root=root,
+            as_of=as_of or date.min,
+            knowledge_items=corpus.items if as_of is not None else (),
+            ike_graph=ike_graph,
+            issues=issues,
+        )
         report = GapService(GapRuleBook(pset.gap_rules)).detect(
-            build_inputs(project_registry, issues, ike_items(ike))
+            build_inputs(
+                project_registry,
+                issues,
+                ike_items(ike),
+                as_of=as_of,
+                thresholds=pset.gap_thresholds,
+                knowledge_ages=quality.knowledge_ages,
+                conflicts=quality.conflicts,
+                judge_scores=quality.judge_scores,
+                confidences=quality.confidences,
+            )
         )
         pr = pset.prioritization
         signals = issue_signals(

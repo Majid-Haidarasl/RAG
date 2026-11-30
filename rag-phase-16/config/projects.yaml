@@ -31,6 +31,7 @@ gap_rules:                     # code: enabled + base severity (low | medium | h
 gap_thresholds:
   outdated_days: 365           # OD: knowledge age in days
   confidence_min: 0.45         # LC: same floor as qa.evidence_min_vector by default
+  as_of: "2026-11-30"          # Gregorian date for OD age_days (deterministic; not date.today)
   # judge_min_total is taken from config/prompts/judge/rubric.yaml accept_total
   # unless set here as an explicit override.
 
