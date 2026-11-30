@@ -107,6 +107,12 @@ class EscalationOut(BaseModel):
     reason: str
 
 
+class RelatedOut(BaseModel):
+    documents: list[str] = []
+    issues: list[str] = []
+    executors: list[str] = []
+
+
 class AskResponse(BaseModel):
     status: Literal[
         "answered",
@@ -121,6 +127,7 @@ class AskResponse(BaseModel):
     node_name_fa: str | None
     citations: list[CitationOut]
     sources: list[SourceOut]
+    related: RelatedOut
     escalation: EscalationOut | None
     fact_flags: list[str]
     model: str | None

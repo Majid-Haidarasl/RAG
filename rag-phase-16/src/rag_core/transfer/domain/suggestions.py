@@ -18,45 +18,17 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from rag_core.shared_kernel.errors import InvariantError
 from rag_core.shared_kernel.fact_ports import FactValidator
 from rag_core.shared_kernel.numerals import normalize_digits
 from rag_core.transfer.domain.builder import PackageDraft
+from rag_core.transfer.domain.prompts import TransferPromptSet
 from rag_core.transfer.domain.review import GroundingCheck, ground
-from rag_core.transfer.infrastructure.prompt_yaml import (
-    TransferPromptSet,
-    load_transfer_prompts,
-)
 
 _ID_RE = re.compile(r"AR-ISS-\d{3}(?:/[A-Z0-9]+)?")
 _FENCE_RE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
-_PROMPTS_DIR = Path(__file__).resolve().parents[4] / "config" / "prompts" / "transfer"
-_DEFAULT_PROMPTS: TransferPromptSet | None = None
-
-
-def default_transfer_prompts() -> TransferPromptSet:
-    global _DEFAULT_PROMPTS
-    if _DEFAULT_PROMPTS is None:
-        _DEFAULT_PROMPTS = load_transfer_prompts(_PROMPTS_DIR)
-    return _DEFAULT_PROMPTS
-
-
-def __getattr__(name: str) -> Any:
-    """Expose YAML-backed constants (SYSTEM_EN, AUDIENCE_*, MAX_SENTENCES)."""
-    prompts = default_transfer_prompts()
-    mapping = {
-        "SYSTEM_EN": prompts.system_en,
-        "SYSTEM_FA": prompts.system_fa,
-        "MAX_SENTENCES": prompts.max_sentences,
-        "AUDIENCE_EN": prompts.audience_en,
-        "AUDIENCE_FA": prompts.audience_fa,
-    }
-    if name in mapping:
-        return mapping[name]
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class SuggestionParseError(InvariantError):
@@ -71,9 +43,10 @@ def candidate_ids(draft: PackageDraft) -> tuple[str, ...]:
 def suggestion_prompt(
     draft: PackageDraft,
     language: str,
-    prompts: TransferPromptSet | None = None,
+    prompts: TransferPromptSet,
 ) -> tuple[str, str]:
-    prompts = prompts or default_transfer_prompts()
+    if prompts is None:
+        raise InvariantError("transfer suggestion prompts are required")
     level = draft.detail_level
     return prompts.render(
         language,

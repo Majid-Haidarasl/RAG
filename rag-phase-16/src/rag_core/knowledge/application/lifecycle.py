@@ -7,6 +7,7 @@ from datetime import date
 
 from rag_core.ingestion.domain.catalog import lookup
 from rag_core.ingestion.domain.model import IngestedDocument
+from rag_core.knowledge.domain.metadata import MetadataRecord
 from rag_core.knowledge.domain.model import (
     KnowledgeChunk,
     KnowledgeItem,
@@ -54,6 +55,10 @@ class KnowledgeLifecycleService:
         chunks = to_domain_chunks(doc)
         item = self.repository.find_by_document(document_id)
         entry = lookup(doc.document_id)
+        meta = MetadataRecord.from_dict(doc.metadata)
+        subject = meta.get("subject_domain")
+        if not isinstance(subject, str) or not subject.strip():
+            subject = entry.doc_type if entry else "unknown"
         start_tag = VersionTag.parse(entry.version) if entry else VersionTag(1, 0)
         if item is None:
             item = KnowledgeItem.register(
@@ -62,7 +67,7 @@ class KnowledgeLifecycleService:
                 confidentiality=Confidentiality(
                     entry.confidentiality if entry else "internal"
                 ),
-                subject_domain=entry.doc_type if entry else "unknown",
+                subject_domain=subject,
                 language=doc.language,
                 version=start_tag,
                 chunks=chunks,

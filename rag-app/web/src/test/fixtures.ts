@@ -58,6 +58,11 @@ export const answeredAsk: AskResponse = {
       cited: false,
     },
   ],
+  related: {
+    documents: ['AR-HR-005'],
+    issues: ['AR-ISS-024'],
+    executors: ['EX-SAEED-AKBARI'],
+  },
   escalation: null,
   fact_flags: [],
   model: 'fake-chat',
@@ -74,6 +79,7 @@ export const outOfScopeAsk: AskResponse = {
   node_name_fa: 'توسعه وب',
   citations: [],
   sources: [],
+  related: { documents: [], issues: [], executors: [] },
   escalation: {
     target: 'N-CEO',
     target_name_fa: 'مدیرعامل',

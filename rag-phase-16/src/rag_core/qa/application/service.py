@@ -20,10 +20,17 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
+from rag_core.ike.domain.model import IkeGraph, RelationType
 from rag_core.qa.domain.citations import cited_blocks, parse_citations, verify_citations
 from rag_core.qa.domain.fact_check import CitedFactValidator
 from rag_core.qa.domain.language import question_language
-from rag_core.qa.domain.model import QaAnswer, QaRequest, QaStatus
+from rag_core.qa.domain.model import (
+    RELATED_MAX,
+    QaAnswer,
+    QaRequest,
+    QaStatus,
+    RelatedRefs,
+)
 from rag_core.qa.domain.ports import ChatModelPort
 from rag_core.qa.domain.prompts import QaPromptSet
 from rag_core.rag.domain.context import ContextAssembler
@@ -35,10 +42,10 @@ from rag_core.rag.domain.retriever import (
 )
 from rag_core.shared_kernel.identifiers import DocumentId
 
-RELATED_MAX = 10
 
-
-def related_document_ids(result: RetrievalResult, *, limit: int = RELATED_MAX) -> list[str]:
+def related_document_ids(
+    result: RetrievalResult, *, limit: int = RELATED_MAX
+) -> list[str]:
     """Unique document ids from retrieval hits, preserving rank order."""
     out: list[str] = []
     seen: set[str] = set()
@@ -51,6 +58,74 @@ def related_document_ids(result: RetrievalResult, *, limit: int = RELATED_MAX) -
         if len(out) >= limit:
             break
     return out
+
+
+def related_issue_ids(
+    graph: IkeGraph | None,
+    document_ids: list[str],
+    *,
+    limit: int = RELATED_MAX,
+) -> list[str]:
+    """Issue/sub-issue ids linked to documents via RELATES_TO / SIMILAR_ISSUE."""
+    if graph is None or not document_ids or limit <= 0:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+
+    def _add(issue_id: str) -> bool:
+        if issue_id in seen:
+            return False
+        seen.add(issue_id)
+        out.append(issue_id)
+        return len(out) >= limit
+
+    for doc_id in document_ids:
+        for rel in graph.incoming(doc_id, RelationType.RELATES_TO):
+            if _add(rel.source_id):
+                return out
+    for issue_id in out:
+        for rel in graph.outgoing(issue_id, RelationType.SIMILAR_ISSUE):
+            if _add(rel.target_id):
+                return out
+        for rel in graph.incoming(issue_id, RelationType.SIMILAR_ISSUE):
+            if _add(rel.source_id):
+                return out
+    return out
+
+
+def related_executor_ids(
+    graph: IkeGraph | None,
+    issue_ids: list[str],
+    *,
+    limit: int = RELATED_MAX,
+) -> list[str]:
+    """Executor ids via CAN_HANDLE / EXECUTOR_WORKED_ON into the given issues."""
+    if graph is None or not issue_ids or limit <= 0:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for issue_id in issue_ids:
+        for rel_type in (RelationType.CAN_HANDLE, RelationType.EXECUTOR_WORKED_ON):
+            for rel in graph.incoming(issue_id, rel_type):
+                if rel.source_id in seen:
+                    continue
+                seen.add(rel.source_id)
+                out.append(rel.source_id)
+                if len(out) >= limit:
+                    return out
+    return out
+
+
+def build_related_refs(
+    result: RetrievalResult,
+    graph: IkeGraph | None = None,
+    *,
+    limit: int = RELATED_MAX,
+) -> RelatedRefs:
+    documents = related_document_ids(result, limit=limit)
+    issues = related_issue_ids(graph, documents, limit=limit)
+    executors = related_executor_ids(graph, issues, limit=limit)
+    return RelatedRefs(documents=documents, issues=issues, executors=executors)
 
 
 @dataclass(frozen=True)
@@ -72,6 +147,7 @@ class NodeScopedQaService:
         config: QaConfig | None = None,
         validator: CitedFactValidator | None = None,
         model_name: str = "",
+        ike_graph: IkeGraph | None = None,
     ) -> None:
         self.retriever = retriever
         self.assembler = assembler
@@ -80,6 +156,7 @@ class NodeScopedQaService:
         self.config = config or QaConfig()
         self.validator = validator or CitedFactValidator()
         self.model_name = model_name
+        self.ike_graph = ike_graph
 
     # -- evidence ----------------------------------------------------------------
     def _strength(self, vector: float | None, lexical: float | None) -> float | None:
@@ -130,7 +207,7 @@ class NodeScopedQaService:
             QaStatus.NOT_FOUND_IN_SCOPE,
             "",
             retrieved=[h.key for h in result.hits],
-            related=related_document_ids(result),
+            related=build_related_refs(result, self.ike_graph),
             prompt_version=self.prompts.version,
             model=self.model_name,
             timings_s=timings,

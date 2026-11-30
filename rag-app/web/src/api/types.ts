@@ -82,6 +82,12 @@ export type EscalationOut = {
   reason: string
 }
 
+export type RelatedOut = {
+  documents: string[]
+  issues: string[]
+  executors: string[]
+}
+
 export type QaStatus =
   | 'answered'
   | 'insufficient_context'
@@ -97,6 +103,7 @@ export type AskResponse = {
   node_name_fa: string | null
   citations: CitationOut[]
   sources: SourceOut[]
+  related: RelatedOut
   escalation: EscalationOut | null
   fact_flags: string[]
   model: string | null

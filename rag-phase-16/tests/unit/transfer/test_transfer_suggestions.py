@@ -1,6 +1,7 @@
 """AI transfer suggestions: prompt, JSON parsing and the fact check (no model is called)."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +13,7 @@ from rag_core.transfer.domain.suggestions import (
     parse_suggestion,
     suggestion_prompt,
 )
+from rag_core.transfer.infrastructure.prompt_yaml import load_transfer_prompts
 from tests.fixtures.transfer.samples import (
     built,
     ceo,
@@ -23,6 +25,10 @@ from tests.fixtures.transfer.samples import (
 )
 
 pytestmark = [pytest.mark.transfer, pytest.mark.transfer_pkg]
+
+PROMPTS = load_transfer_prompts(
+    Path(__file__).resolve().parents[3] / "config" / "prompts" / "transfer"
+)
 
 
 def board_draft():
@@ -40,7 +46,7 @@ def board_draft():
 
 def test_prompt_contains_facts_ids_and_audience() -> None:
     d = draft_for(team_hw(), "N-HW", 2)
-    system, user = suggestion_prompt(d, "en")
+    system, user = suggestion_prompt(d, "en", PROMPTS)
     assert "Use only the facts" in system
     assert d.facts[0] in user
     assert "Selectable ids: AR-ISS-024/HW, AR-ISS-034." in user
@@ -48,7 +54,7 @@ def test_prompt_contains_facts_ids_and_audience() -> None:
 
 
 def test_persian_prompt() -> None:
-    system, user = suggestion_prompt(board_draft(), "fa")
+    system, user = suggestion_prompt(board_draft(), "fa", PROMPTS)
     assert "فقط از واقعیت‌های داده‌شده استفاده کن" in system
     assert "هیئت‌مدیره" in user and "حداکثر 4 جمله" in user
 

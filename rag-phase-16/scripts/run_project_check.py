@@ -89,6 +89,9 @@ from rag_core.prioritization.infrastructure.judging_acl import (
     negative_brief_cases,
     verdict_dict,
 )
+from rag_core.prioritization.infrastructure.prompt_yaml import (
+    load_prioritization_prompts,
+)
 from rag_core.prioritization.infrastructure.signals_acl import (
     exposure_by_issue,
     issue_signals,
@@ -912,11 +915,14 @@ def live_step(
     t0 = time.perf_counter()
     items: list[AiBrief] = []
     templates: list[dict] = []
+    advice_prompts = load_prioritization_prompts(
+        root / "config" / "prompts" / "prioritization"
+    )
     for lang in pset.live.languages:
         brief = briefs.get(lang)
         if brief is None:
             continue
-        system, user = advice_prompt(brief)
+        system, user = advice_prompt(brief, advice_prompts)
         t1 = time.perf_counter()
         ai = AiBrief(language=lang, status="error")
         try:

@@ -1,10 +1,10 @@
 """Phase 12 AI brief: prompt, JSON parsing and the grounding check (advice only)."""
 
+from pathlib import Path
+
 import pytest
 
 from rag_core.prioritization.domain.advice import (
-    SYSTEM_EN,
-    SYSTEM_FA,
     AdviceParseError,
     AiBrief,
     ParsedAdvice,
@@ -13,9 +13,16 @@ from rag_core.prioritization.domain.advice import (
     parse_advice,
 )
 from rag_core.prioritization.domain.brief import KeyIssueBrief
+from rag_core.prioritization.domain.prompts import PrioritizationPromptSet
+from rag_core.prioritization.infrastructure.prompt_yaml import (
+    load_prioritization_prompts,
+)
 from rag_core.qa.domain.fact_check import CitedFactValidator
 
 pytestmark = [pytest.mark.prioritization]
+
+REPO = Path(__file__).resolve().parents[3]
+PROMPTS = load_prioritization_prompts(REPO / "config" / "prompts" / "prioritization")
 
 FACTS = (
     "Cycle 1403-Q2, reporting cutoff 1403-06-31.",
@@ -38,18 +45,31 @@ def brief(language: str = "en") -> KeyIssueBrief:
 
 
 def test_prompt_in_both_languages() -> None:
-    system, user = advice_prompt(brief())
+    system, user = advice_prompt(brief(), PROMPTS)
     assert (
-        system == SYSTEM_EN
+        system == PROMPTS.system_en
         and FACTS[1] in user
         and "Key issues: AR-ISS-024, AR-ISS-031." in user
     )
-    system, user = advice_prompt(brief("fa"))
+    system, user = advice_prompt(brief("fa"), PROMPTS)
     assert (
-        system == SYSTEM_FA
+        system == PROMPTS.system_fa
         and "مسئله‌های کلیدی: AR-ISS-024, AR-ISS-031." in user
         and '"order"' in user
     )
+
+
+def test_advice_prompt_uses_injected_fake_prompts() -> None:
+    fake = PrioritizationPromptSet(
+        "prioritization.advice",
+        "test",
+        system_en="EN-SYSTEM",
+        system_fa="FA-SYSTEM",
+    )
+    system, _ = advice_prompt(brief(), fake)
+    assert system == "EN-SYSTEM"
+    system, _ = advice_prompt(brief("fa"), fake)
+    assert system == "FA-SYSTEM"
 
 
 def test_parse_plain_json() -> None:

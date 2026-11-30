@@ -16,16 +16,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
 
 from rag_core.ike.domain.builder import NOTE_CITED
 from rag_core.ike.domain.model import IkeGraph, RelationType
+from rag_core.ike.domain.prompts import IkeSummaryPromptSet
 from rag_core.ike.domain.views import IssueView
-from rag_core.ike.infrastructure.prompt_yaml import (
-    IkeSummaryPromptSet,
-    load_ike_summary_prompts,
-)
+from rag_core.shared_kernel.errors import InvariantError
 from rag_core.shared_kernel.fact_ports import FactValidator, FactVerdict
 from rag_core.shared_kernel.numerals import normalize_digits
 
@@ -38,25 +34,6 @@ STATUS_FA = {
     "closed": "بسته",
     "reopened": "بازگشایی‌شده",
 }
-
-_PROMPTS_DIR = Path(__file__).resolve().parents[4] / "config" / "prompts" / "ike"
-_DEFAULT_PROMPTS: IkeSummaryPromptSet | None = None
-
-
-def default_ike_summary_prompts() -> IkeSummaryPromptSet:
-    global _DEFAULT_PROMPTS
-    if _DEFAULT_PROMPTS is None:
-        _DEFAULT_PROMPTS = load_ike_summary_prompts(_PROMPTS_DIR)
-    return _DEFAULT_PROMPTS
-
-
-def __getattr__(name: str) -> Any:
-    prompts = default_ike_summary_prompts()
-    if name == "SYSTEM_EN":
-        return prompts.system_en
-    if name == "SYSTEM_FA":
-        return prompts.system_fa
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 @dataclass(frozen=True)
@@ -284,9 +261,10 @@ def template_summary(
 def summary_prompt(
     facts: list[str],
     language: str,
-    prompts: IkeSummaryPromptSet | None = None,
+    prompts: IkeSummaryPromptSet,
 ) -> tuple[str, str]:
-    prompts = prompts or default_ike_summary_prompts()
+    if prompts is None:
+        raise InvariantError("IKE summary prompts are required")
     return prompts.render(language, facts="\n".join(facts))
 
 

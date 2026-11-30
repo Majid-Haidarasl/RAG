@@ -193,6 +193,48 @@ export function AnswerCard({ answer, question, onCiteClick }: AnswerCardProps) {
           </Alert>
         ) : null}
 
+        {(answer.related?.documents.length ||
+          answer.related?.issues.length ||
+          answer.related?.executors.length) ? (
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+              مرتبط
+            </Typography>
+            <Stack spacing={1}>
+              {answer.related.documents.length > 0 ? (
+                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">
+                    اسناد:
+                  </Typography>
+                  {answer.related.documents.map((id) => (
+                    <Chip key={`doc-${id}`} size="small" variant="outlined" label={<LtrText>{id}</LtrText>} />
+                  ))}
+                </Stack>
+              ) : null}
+              {answer.related.issues.length > 0 ? (
+                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">
+                    مسئله‌ها:
+                  </Typography>
+                  {answer.related.issues.map((id) => (
+                    <Chip key={`iss-${id}`} size="small" variant="outlined" label={<LtrText>{id}</LtrText>} />
+                  ))}
+                </Stack>
+              ) : null}
+              {answer.related.executors.length > 0 ? (
+                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">
+                    مجریان:
+                  </Typography>
+                  {answer.related.executors.map((id) => (
+                    <Chip key={`ex-${id}`} size="small" variant="outlined" label={<LtrText>{id}</LtrText>} />
+                  ))}
+                </Stack>
+              ) : null}
+            </Stack>
+          </Box>
+        ) : null}
+
         <Typography variant="caption" color="text.secondary" component="p">
           {answer.model ? (
             <>

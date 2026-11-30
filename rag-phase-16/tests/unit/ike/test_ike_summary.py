@@ -1,21 +1,24 @@
 """IKE summaries: digest, facts, templates, LLM prompt and fact check."""
 
+from pathlib import Path
+
 import pytest
 
 from rag_core.ike.application.services import IkeService, IkeSummaryService
-from rag_core.ike.domain.summary import (
-    SYSTEM_EN,
-    SYSTEM_FA,
-    digest,
-    facts_lines,
-    summary_prompt,
-)
+from rag_core.ike.domain.summary import digest, facts_lines, summary_prompt
+from rag_core.ike.infrastructure.prompt_yaml import load_ike_summary_prompts
 from rag_core.qa.domain.fact_check import CitedFactValidator
 from rag_core.shared_kernel.errors import InvariantError
 from tests.fixtures.ike.samples import NAMES, sample_issue, sample_referrals
 from tests.fixtures.rag.fakes import FakeChat
 
 pytestmark = [pytest.mark.ike, pytest.mark.ike_model]
+
+PROMPTS = load_ike_summary_prompts(
+    Path(__file__).resolve().parents[3] / "config" / "prompts" / "ike"
+)
+SYSTEM_EN = PROMPTS.system_en
+SYSTEM_FA = PROMPTS.system_fa
 
 
 def _graph():
@@ -80,9 +83,9 @@ def test_persian_template_uses_persian_names_and_statuses() -> None:
 
 def test_prompt_carries_facts_and_language() -> None:
     facts = ["issue AR-ISS-050: x | owner N-LIB"]
-    system, user = summary_prompt(facts, "fa")
+    system, user = summary_prompt(facts, "fa", PROMPTS)
     assert system == SYSTEM_FA and facts[0] in user
-    system, user = summary_prompt(facts, "en")
+    system, user = summary_prompt(facts, "en", PROMPTS)
     assert system == SYSTEM_EN and "Mention every sub-issue id" in user
 
 

@@ -24,6 +24,7 @@ from rag_core.transfer.domain.builder import PackageDraft, TransferPackageBuilde
 from rag_core.transfer.domain.delivery import DeliveryResult, score_from_payload
 from rag_core.transfer.domain.items import NodeKnowledge
 from rag_core.transfer.domain.levels import RuleBook
+from rag_core.transfer.domain.prompts import TransferPromptSet
 from rag_core.transfer.domain.review import (
     BuiltPackage,
     PackageJudgePort,
@@ -37,7 +38,12 @@ from rag_core.transfer.domain.suggestions import (
     suggestion_prompt,
 )
 from rag_core.transfer.infrastructure.csv_export import append_delivery
+from rag_core.transfer.infrastructure.prompt_yaml import load_transfer_prompts
 from rag_core.transfer.infrastructure.sqlite_store import SqliteTransferStore
+
+_DEFAULT_TRANSFER_PROMPTS_DIR = (
+    Path(__file__).resolve().parents[4] / "config" / "prompts" / "transfer"
+)
 
 
 class StepLike(Protocol):
@@ -103,15 +109,17 @@ class SuggestionService:
         chat: SuggestionChatPort,
         validator: FactValidator,
         judge: PackageJudgePort | None = None,
+        prompts: TransferPromptSet | None = None,
     ) -> None:
         self.chat = chat
         self.validator = validator
         self.judge = judge
+        self.prompts = prompts or load_transfer_prompts(_DEFAULT_TRANSFER_PROMPTS_DIR)
 
     def suggest(self, draft: PackageDraft, language: str) -> TransferSuggestion:
         if language not in {"fa", "en"}:
             raise InvariantError(f"unsupported suggestion language {language!r}")
-        system, user = suggestion_prompt(draft, language)
+        system, user = suggestion_prompt(draft, language, self.prompts)
         out = TransferSuggestion(
             draft.cycle_id,
             draft.source_node,
