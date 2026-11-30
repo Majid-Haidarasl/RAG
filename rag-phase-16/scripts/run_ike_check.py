@@ -25,7 +25,9 @@ Live (only if local Ollama answers and bge-m3 + qwen3:8b are installed):
 The overall status depends on pytest, the earlier steps and the offline
 checks only; the live step is reported separately (live: ok/skipped/fail).
 Prints the ``PHASE 9 SUMMARY`` block and writes
-``results/phase-09/ike-check-<UTC>.json``.
+``results/phase-09/ike-check-<UTC>.json``. When the offline graph builds,
+also writes ``IkeGraph.to_dict()`` JSON to ``ike.graph_path``
+(default ``results/phase-09/ike-graph.json``) for QA related refs.
 """
 
 from __future__ import annotations
@@ -63,6 +65,7 @@ from rag_core.ike.infrastructure.executors_acl import (
     executor_names,
     referrals_by_item,
 )
+from rag_core.ike.infrastructure.graph_factory import ike_graph_path, write_ike_graph
 from rag_core.ike.infrastructure.issues_acl import issue_view
 from rag_core.ike.infrastructure.retrieval_acl import RetrieverKnowledgeSearch
 from rag_core.ike.infrastructure.similar_pairs import similar_issue_pairs
@@ -486,6 +489,9 @@ def main() -> int:
     out_json.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    graph_export = ike_graph_path(settings, root)
+    if offline_graph is not None:
+        write_ike_graph(offline_graph, graph_export)
 
     # ---- summary block
     print()
@@ -619,6 +625,14 @@ def main() -> int:
         else out_json
     )
     print(f"results_json: {shown}")
+    if offline_graph is not None:
+        graph_shown = graph_export.resolve()
+        graph_shown = (
+            graph_shown.relative_to(root.resolve())
+            if graph_shown.is_relative_to(root.resolve())
+            else graph_export
+        )
+        print(f"ike_graph_json: {graph_shown}")
     print(SEPARATOR_END)
     return 0 if status == "PASS" else 1
 

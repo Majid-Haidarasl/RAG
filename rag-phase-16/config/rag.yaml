@@ -49,6 +49,8 @@ qa:
   evidence_min_lexical: 3.0          # BM25 floor used when no embedder is configured
   escalate_margin: 0.02              # outside evidence must beat inside evidence by this margin
   # promote_min_judge_total: null    # optional override; default = judge rubric accept_total
+  related_refs:
+    use_ike: true                    # load ike.graph_path for issues/executors; soft-fail if missing
 
 knowledge:
   embedding_dedup:
@@ -63,6 +65,7 @@ index:
 
 ike:
   similar_issue_min_score: 0.25      # IssueComparator related floor for SIMILAR_ISSUE edges
+  graph_path: results/phase-09/ike-graph.json  # written by scripts/run_ike_check.py (to_dict JSON)
 
 ingestion:
   lvm:

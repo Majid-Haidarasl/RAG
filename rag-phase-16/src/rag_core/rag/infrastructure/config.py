@@ -52,6 +52,14 @@ class ContextSettings:
 
 
 @dataclass(frozen=True)
+class RelatedRefsSettings:
+    use_ike: bool = True
+
+    def to_dict(self) -> dict[str, object]:
+        return {"use_ike": self.use_ike}
+
+
+@dataclass(frozen=True)
 class QaSettings:
     prompt_dir: str = "config/prompts/qa"
     prompt_id: str = "qa.answer"
@@ -59,6 +67,18 @@ class QaSettings:
     evidence_min_lexical: float = 3.0
     escalate_margin: float = 0.02
     promote_min_judge_total: int | None = None  # None → judge rubric accept_total
+    related_refs: RelatedRefsSettings = field(default_factory=RelatedRefsSettings)
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "prompt_dir": self.prompt_dir,
+            "prompt_id": self.prompt_id,
+            "evidence_min_vector": self.evidence_min_vector,
+            "evidence_min_lexical": self.evidence_min_lexical,
+            "escalate_margin": self.escalate_margin,
+            "promote_min_judge_total": self.promote_min_judge_total,
+            "related_refs": self.related_refs.to_dict(),
+        }
 
 
 @dataclass(frozen=True)
@@ -100,6 +120,7 @@ class IngestionSettings:
 @dataclass(frozen=True)
 class IkeSettings:
     similar_issue_min_score: float = 0.25
+    graph_path: str = "results/phase-09/ike-graph.json"
 
 
 @dataclass(frozen=True)
@@ -156,6 +177,24 @@ def _build_knowledge(data: dict[str, Any] | None) -> KnowledgeSettings:
     )
 
 
+def _build_qa(data: dict[str, Any] | None) -> QaSettings:
+    if data is None:
+        return QaSettings()
+    if not isinstance(data, dict):
+        raise InvariantError("config section 'qa' must be a mapping")
+    known = {f.name for f in fields(QaSettings)}
+    unknown = sorted(set(data) - known)
+    if unknown:
+        raise InvariantError(f"unknown keys in 'qa': {', '.join(unknown)}")
+    flat = {k: v for k, v in data.items() if k != "related_refs"}
+    return QaSettings(
+        **flat,
+        related_refs=_build(
+            RelatedRefsSettings, data.get("related_refs"), "qa.related_refs"
+        ),
+    )
+
+
 def settings_from_dict(data: dict[str, Any]) -> RagSettings:
     if not isinstance(data, dict):
         raise InvariantError("config/rag.yaml must be a mapping of sections")
@@ -165,12 +204,11 @@ def settings_from_dict(data: dict[str, Any]) -> RagSettings:
         "generation": GenerationSettings,
         "retrieval": RetrievalConfig,
         "context": ContextSettings,
-        "qa": QaSettings,
         "index": IndexSettings,
         "ike": IkeSettings,
     }
     unknown = sorted(
-        set(data) - set(sections) - {"config_version", "ingestion", "knowledge"}
+        set(data) - set(sections) - {"config_version", "ingestion", "knowledge", "qa"}
     )
     if unknown:
         raise InvariantError(f"unknown config sections: {', '.join(unknown)}")
@@ -179,6 +217,7 @@ def settings_from_dict(data: dict[str, Any]) -> RagSettings:
         config_version=str(data.get("config_version", "0.8.0")),
         ingestion=_build_ingestion(data.get("ingestion")),
         knowledge=_build_knowledge(data.get("knowledge")),
+        qa=_build_qa(data.get("qa")),
         **built,
     )
 

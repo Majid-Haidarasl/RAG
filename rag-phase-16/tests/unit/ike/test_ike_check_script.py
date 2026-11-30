@@ -69,6 +69,13 @@ def test_no_live_passes_and_reports(tmp_path: Path) -> None:
     assert data["ike"]["registry_graph"]["counts"]["conflicts"] == 0
     assert "referral_policy:" in proc.stdout and "(MISMATCH)" not in proc.stdout
     assert data["ike"]["template_summaries"]["fa"]["check"]["grounded"] is True
+    assert "ike_graph_json:" in proc.stdout
+    graph_path = ROOT / "results" / "phase-09" / "ike-graph.json"
+    assert graph_path.is_file()
+    exported = json.loads(graph_path.read_text(encoding="utf-8"))
+    assert exported["node"]
+    assert isinstance(exported["relations"], list) and exported["relations"]
+    assert exported["relations"] == data["ike"]["offline_graph"]["relations"]
 
 
 def test_failed_prior_step_fails_status(tmp_path: Path) -> None:

@@ -40,6 +40,8 @@ def test_shipped_config_matches_phase2_decisions() -> None:
         ROOT / s.knowledge.embedding_dedup.prompt_dir / "embedding_dedup.yaml"
     ).is_file()
     assert s.ike.similar_issue_min_score == 0.25
+    assert s.qa.related_refs.use_ike is True
+    assert s.ike.graph_path == "results/phase-09/ike-graph.json"
 
 
 def test_defaults_when_sections_missing() -> None:
@@ -49,6 +51,8 @@ def test_defaults_when_sections_missing() -> None:
     assert s.knowledge.embedding_dedup.enabled is False
     assert s.knowledge.embedding_dedup.same_threshold == 0.92
     assert s.ike.similar_issue_min_score == 0.25
+    assert s.qa.related_refs.use_ike is True
+    assert s.ike.graph_path == "results/phase-09/ike-graph.json"
 
 
 def test_unknown_keys_rejected() -> None:
@@ -61,4 +65,6 @@ def test_unknown_keys_rejected() -> None:
 
 
 def test_index_cache_is_gitignored() -> None:
-    assert ".rag-index/" in (ROOT / ".gitignore").read_text(encoding="utf-8")
+    text = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert ".rag-index/" in text
+    assert "results/phase-09/ike-graph.json" in text

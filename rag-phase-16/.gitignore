@@ -14,6 +14,7 @@ results/phase-06/hierarchy-*.json
 results/phase-07/issue-check-*.json
 results/phase-08/rag-demo-*.json
 results/phase-09/ike-check-*.json
+results/phase-09/ike-graph.json
 results/phase-10/judge-check-*.json
 results/phase-11/transfer-check-*.json
 results/phase-12/project-check-*.json
