@@ -5,7 +5,6 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 
 from rag_core.ike.domain.builder import DEFAULT_SIMILAR_ISSUE_MIN_SCORE, IkeGraphBuilder
 from rag_core.ike.domain.comparison import IssueKnowledgeComparison, compare_knowledge
@@ -26,14 +25,10 @@ from rag_core.ike.domain.summary import (
     template_summary,
 )
 from rag_core.ike.domain.views import IssueView, ReferralView
-from rag_core.ike.infrastructure.prompt_yaml import load_ike_summary_prompts
 from rag_core.shared_kernel.errors import InvariantError
 
 DEFAULT_TOP_K = 8
 LANGUAGES = ("fa", "en")
-_DEFAULT_IKE_PROMPTS_DIR = (
-    Path(__file__).resolve().parents[4] / "config" / "prompts" / "ike"
-)
 
 
 class IkeService:
@@ -128,7 +123,12 @@ class IkeSummaryService:
     ) -> None:
         self.validator = validator
         self.chat = chat
-        self.prompts = prompts or load_ike_summary_prompts(_DEFAULT_IKE_PROMPTS_DIR)
+        if prompts is None:
+            raise InvariantError(
+                "IkeSummaryService needs an IkeSummaryPromptSet; use "
+                "ike.infrastructure.factories.ike_summary_service for the YAML defaults"
+            )
+        self.prompts = prompts
 
     @staticmethod
     def digest(issue: IssueView, graph: IkeGraph) -> IssueDigest:

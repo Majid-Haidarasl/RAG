@@ -14,6 +14,9 @@ from rag_core.ingestion.domain.model import (
     SourceAnchor,
     TextChunk,
 )
+from rag_core.shared_kernel.tokens import estimate_tokens
+
+__all__ = ["chunk_blocks", "estimate_tokens"]
 
 # ~512 tokens of mixed Persian/English is well under bge-m3's 8192 window.
 # A conservative 2.0 characters/token for Persian would make 1600 chars ≈ 800
@@ -21,20 +24,6 @@ from rag_core.ingestion.domain.model import (
 DEFAULT_MAX_CHARS = 1600
 DEFAULT_OVERLAP_CHARS = 200
 DEFAULT_MAX_TOKENS = 512
-
-
-def estimate_tokens(text: str) -> int:
-    """Cheap upper-bound token estimate without a real tokenizer.
-
-    XLM-RoBERTa (bge-m3) often splits Persian into short subwords, so we
-    treat every 2 characters as one token, with a floor of the whitespace
-    word count.
-    """
-    if not text:
-        return 0
-    by_chars = max(1, (len(text) + 1) // 2)
-    by_words = len(text.split())
-    return max(by_chars, by_words)
 
 
 def _fits(text: str, max_chars: int, max_tokens: int) -> bool:

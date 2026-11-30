@@ -13,6 +13,7 @@ from rag_core.transfer.application.services import DeliverLatestPackage
 from rag_core.transfer.domain.delivery import score_from_payload
 from rag_core.transfer.domain.review import PackageRecord, content_hash
 from rag_core.transfer.infrastructure.csv_export import DELIVERIES_FILE
+from rag_core.transfer.infrastructure.factories import CsvDeliveryLog
 from rag_core.transfer.infrastructure.sqlite_store import SqliteTransferStore
 from tests.fixtures.armanrayan import board, ceo, seed_organization
 from tests.fixtures.transfer.samples import built, hw_item, team_hw
@@ -82,7 +83,9 @@ def test_deliver_accepted_latest(tmp_path: Path) -> None:
     with SqliteTransferStore(tmp_path / "t.sqlite") as store:
         pkg = built(team_hw(), "N-HW", 2)
         store.save(pkg)
-        result = DeliverLatestPackage(store, org, csv_dir=tmp_path / "csv").deliver(
+        result = DeliverLatestPackage(
+            store, org, delivery_log=CsvDeliveryLog(tmp_path / "csv")
+        ).deliver(
             "N-HW", "N-HW-REP", "1403-Q2"
         )
         assert result.revision == 1

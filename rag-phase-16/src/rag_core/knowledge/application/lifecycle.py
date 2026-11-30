@@ -14,7 +14,7 @@ from rag_core.knowledge.domain.model import (
     KnowledgeVersion,
     VersionTag,
 )
-from rag_core.knowledge.infrastructure.memory import InMemoryKnowledgeItemRepository
+from rag_core.knowledge.domain.repositories import KnowledgeItemRepository
 from rag_core.shared_kernel.confidentiality import Confidentiality
 from rag_core.shared_kernel.identifiers import DocumentId, NodeIdentifier
 from rag_core.shared_kernel.language import LanguageCode
@@ -42,9 +42,9 @@ def to_domain_chunks(doc: IngestedDocument) -> list[KnowledgeChunk]:
 
 class KnowledgeLifecycleService:
     def __init__(
-        self, repository: InMemoryKnowledgeItemRepository | None = None
+        self, repository: KnowledgeItemRepository
     ) -> None:
-        self.repository = repository or InMemoryKnowledgeItemRepository()
+        self.repository = repository
 
     def ingest(
         self, doc: IngestedDocument, *, effective_from: date | None = None

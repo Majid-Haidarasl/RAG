@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import time
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any, Protocol
 
 from rag_core.hierarchy.domain.model import Organization
@@ -41,13 +40,39 @@ from rag_core.transfer.domain.suggestions import (
     parse_suggestion,
     suggestion_prompt,
 )
-from rag_core.transfer.infrastructure.csv_export import append_delivery
-from rag_core.transfer.infrastructure.prompt_yaml import load_transfer_prompts
-from rag_core.transfer.infrastructure.sqlite_store import SqliteTransferStore
 
-_DEFAULT_TRANSFER_PROMPTS_DIR = (
-    Path(__file__).resolve().parents[4] / "config" / "prompts" / "transfer"
-)
+
+class TransferStorePort(Protocol):
+    """Port: the persisted packages a parent can pull (``SqliteTransferStore``)."""
+
+    def accepted_for_delivery(
+        self, cycle_id: str, source_node: str
+    ) -> tuple[dict[str, Any] | None, str | None]: ...
+
+    def log_delivery(
+        self,
+        *,
+        requester: str,
+        source_node: str,
+        cycle_id: str,
+        revision: int,
+        warning: str,
+    ) -> dict[str, Any]: ...
+
+
+class DeliveryLogPort(Protocol):
+    """Port: optional delivery log export (CSV in production)."""
+
+    def append(
+        self,
+        cycle_id: str,
+        *,
+        requester: str,
+        source_node: str,
+        revision: int,
+        warning: str,
+        delivered_at: str,
+    ) -> None: ...
 
 
 class StepLike(Protocol):
@@ -131,7 +156,12 @@ class SuggestionService:
         self.chat = chat
         self.validator = validator
         self.judge = judge
-        self.prompts = prompts or load_transfer_prompts(_DEFAULT_TRANSFER_PROMPTS_DIR)
+        if prompts is None:
+            raise InvariantError(
+                "SuggestionService needs a TransferPromptSet; use "
+                "transfer.infrastructure.factories.suggestion_service for the YAML defaults"
+            )
+        self.prompts = prompts
 
     def suggest(self, draft: PackageDraft, language: str) -> TransferSuggestion:
         if language not in {"fa", "en"}:
@@ -175,14 +205,14 @@ class DeliverLatestPackage:
 
     def __init__(
         self,
-        store: SqliteTransferStore,
+        store: TransferStorePort,
         organization: Organization,
         *,
-        csv_dir: Path | str | None = None,
+        delivery_log: DeliveryLogPort | None = None,
     ) -> None:
         self.store = store
         self.organization = organization
-        self.csv_dir = None if csv_dir is None else Path(csv_dir)
+        self.delivery_log = delivery_log
 
     def deliver(
         self, requesting_node: str, source_node: str, cycle_id: str
@@ -205,9 +235,8 @@ class DeliverLatestPackage:
             revision=int(row["revision"]),
             warning=warning or "",
         )
-        if self.csv_dir is not None:
-            append_delivery(
-                self.csv_dir,
+        if self.delivery_log is not None:
+            self.delivery_log.append(
                 cycle_id,
                 requester=requesting_node,
                 source_node=source_node,

@@ -31,11 +31,11 @@ if _src.is_dir() and str(_src) not in sys.path:
     sys.path.insert(0, str(_src))
 
 from rag_core import __version__
-from rag_core.issues.application.services import load_issue_registry
 from rag_core.issues.domain.comparison import IssueComparator
 from rag_core.issues.domain.decomposition import RuleBasedDecomposer
 from rag_core.issues.domain.status import IssueStatus
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
+from rag_core.issues.infrastructure.loading import load_issue_registry
 from rag_core.issues.infrastructure.registry_json import issue_from_sample
 from rag_core.rag.infrastructure.config import (
     comparison_config_from_settings,

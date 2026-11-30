@@ -40,26 +40,29 @@ import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 
+from rag_core.transfer.infrastructure.factories import (
+    CsvDeliveryLog,
+    suggestion_service,
+)
+
 ROOT_CANDIDATE = Path(__file__).resolve().parents[1]
 _src = ROOT_CANDIDATE / "src"
 if _src.is_dir() and str(_src) not in sys.path:
     sys.path.insert(0, str(_src))
 
 from rag_core import __version__
-from rag_core.executors.application.services import (
-    ExecutorMatchingService,
-    load_executor_registry,
-)
+from rag_core.executors.application.services import ExecutorMatchingService
 from rag_core.executors.infrastructure.hierarchy_acl import HierarchyTeamDirectory
 from rag_core.executors.infrastructure.issues_acl import referral_requests
-from rag_core.hierarchy.application.workflows import load_and_validate
+from rag_core.executors.infrastructure.loading import load_executor_registry
+from rag_core.hierarchy.infrastructure.loading import load_and_validate
 from rag_core.ike.application.services import IkeService
 from rag_core.ike.domain.summary import digest
 from rag_core.ike.infrastructure.executors_acl import executor_names, referrals_by_item
 from rag_core.ike.infrastructure.issues_acl import issue_view
 from rag_core.ike.infrastructure.retrieval_acl import RetrieverKnowledgeSearch
-from rag_core.issues.application.services import load_issue_registry
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
+from rag_core.issues.infrastructure.loading import load_issue_registry
 from rag_core.judging.application.services import LlmJudge, judge_all
 from rag_core.judging.domain.metrics import acceptance
 from rag_core.judging.domain.rule_judge import RuleBasedJudge
@@ -75,15 +78,15 @@ from rag_core.processing.domain.plan import (
 )
 from rag_core.processing.infrastructure.hierarchy_acl import tree_nodes
 from rag_core.qa.domain.fact_check import CitedFactValidator
-from rag_core.rag.application.corpus import build_corpus_records
 from rag_core.rag.application.indexing import build_retriever
 from rag_core.rag.infrastructure.config import RagSettings, load_settings
+from rag_core.rag.infrastructure.corpus import build_corpus_records
 from rag_core.rag.infrastructure.ollama import (
     OllamaChatModel,
     OllamaClient,
     OllamaError,
 )
-from rag_core.transfer.application.services import SuggestionService, TransferService
+from rag_core.transfer.application.services import TransferService
 from rag_core.transfer.domain.builder import TransferPackageBuilder
 from rag_core.transfer.domain.levels import RuleBook
 from rag_core.transfer.domain.review import BuiltPackage, PackageReviewer
@@ -363,7 +366,9 @@ def main() -> int:
                 files = export_latest(rows, csv_dir, cycle.cycle_id)
                 problems = round_trip_problems(rows, csv_dir, cycle.cycle_id)
                 deliveries: list[dict[str, object]] = []
-                deliverer = DeliverLatestPackage(store, org, csv_dir=csv_dir)
+                deliverer = DeliverLatestPackage(
+                    store, org, delivery_log=CsvDeliveryLog(csv_dir)
+                )
                 for row in rows:
                     source = str(row["source_node"])
                     target = str(row["target_node"])
@@ -851,7 +856,7 @@ def live_step(
         if llm_adapter
         else CombinedPackageJudge(rule_adapter)
     )
-    service = SuggestionService(chat, validator, judge)
+    service = suggestion_service(chat, validator, judge)
     targets = live_targets(packages, tset.live.max_packages)
     t0 = time.perf_counter()
     suggestions = []

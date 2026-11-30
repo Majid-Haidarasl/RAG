@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
+from typing import Any, Protocol
 
 from rag_core.hierarchy.domain.model import Node, Organization
 from rag_core.hierarchy.domain.ownership import (
@@ -17,7 +17,6 @@ from rag_core.hierarchy.domain.validation import (
     ValidationReport,
     normalize_confidentiality,
 )
-from rag_core.hierarchy.infrastructure.registry_csv import CsvRegistryLoader
 from rag_core.shared_kernel.confidentiality import Confidentiality
 from rag_core.shared_kernel.identifiers import DocumentId, NodeIdentifier
 
@@ -36,18 +35,25 @@ class LoadedRegistry:
     report: ValidationReport
 
 
-def load_and_validate(
-    registry_dir: Path, catalog: dict[str, tuple[str, str]] | None = None
+class RegistrySource(Protocol):
+    """Port: raw registry rows plus the builders that turn clean rows into aggregates."""
+
+    def rows(self) -> Any: ...
+    def build_organization(self, rows: Any) -> Organization: ...
+    def build_ownership(self, rows: Any) -> DocumentOwnership: ...
+
+
+def validate_registry(
+    source: RegistrySource, catalog: dict[str, tuple[str, str]] | None = None
 ) -> LoadedRegistry:
     """Validate raw rows first; only a clean registry is turned into the aggregate."""
     catalog = catalog_index() if catalog is None else catalog
-    loader = CsvRegistryLoader(registry_dir)
-    rows = loader.rows()
+    rows = source.rows()
     report = RegistryValidator(catalog).validate(rows.layers, rows.nodes, rows.doc_map)
     if not report.ok:
         return LoadedRegistry(None, None, report)
     return LoadedRegistry(
-        loader.build_organization(rows), loader.build_ownership(rows), report
+        source.build_organization(rows), source.build_ownership(rows), report
     )
 
 

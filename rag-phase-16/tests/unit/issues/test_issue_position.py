@@ -2,10 +2,8 @@
 
 import pytest
 
-from rag_core.hierarchy.application.workflows import (
-    HierarchyWorkflowService,
-    load_and_validate,
-)
+from rag_core.hierarchy.application.workflows import HierarchyWorkflowService
+from rag_core.hierarchy.infrastructure.loading import load_and_validate
 from rag_core.issues.domain.model import Issue, IssueScope
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
 from rag_core.shared_kernel.errors import NotFoundError

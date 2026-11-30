@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from rag_core.ike.application.services import IkeService, IkeSummaryService
+from rag_core.ike.application.services import IkeService
 from rag_core.ike.domain.summary import digest, facts_lines
+from rag_core.ike.infrastructure.factories import ike_summary_service
 from rag_core.judging.domain.cases import SourceBlock
 from rag_core.judging.domain.rubric import Criterion, Rubric, default_rubric
 from rag_core.judging.domain.rule_judge import (
@@ -42,7 +43,7 @@ def _template_case(language: str):
     graph = IkeService().build(issue, sample_referrals())
     facts = facts_lines(digest(issue, graph), NAMES)
     text = (
-        IkeSummaryService(CitedFactValidator())
+        ike_summary_service(CitedFactValidator())
         .template(issue, graph, NAMES, language)
         .text
     )

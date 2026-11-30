@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from rag_core.hierarchy.application.workflows import load_and_validate
+from rag_core.hierarchy.infrastructure.loading import load_and_validate
 from rag_core.processing.domain.plan import REPOSITORY_REASON, ROOT_REASON, build_plan
 from rag_core.processing.infrastructure.hierarchy_acl import tree_nodes
 

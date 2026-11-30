@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from rag_core.rag.application.corpus import build_corpus_records, load_scope
+from rag_core.rag.infrastructure.corpus import build_corpus_records, load_scope
 
 pytestmark = [pytest.mark.rag, pytest.mark.retrieval]
 

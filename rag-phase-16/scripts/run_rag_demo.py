@@ -47,10 +47,10 @@ from rag_core.qa.application.service import QaConfig
 from rag_core.qa.domain.model import QaRequest
 from rag_core.qa.infrastructure.prompt_yaml import load_qa_prompts
 from rag_core.qa.infrastructure.qa_service_factory import make_qa_service
-from rag_core.rag.application.corpus import build_corpus_records
 from rag_core.rag.application.indexing import IndexBuilder, build_retriever
 from rag_core.rag.domain.context import ContextAssembler
 from rag_core.rag.infrastructure.config import RagSettings, load_settings
+from rag_core.rag.infrastructure.corpus import build_corpus_records
 from rag_core.rag.infrastructure.ollama import (
     OllamaChatModel,
     OllamaClient,

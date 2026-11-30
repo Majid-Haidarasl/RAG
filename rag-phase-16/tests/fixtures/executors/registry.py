@@ -7,9 +7,9 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from rag_core.executors.application.services import load_executor_registry
 from rag_core.executors.domain.model import Executor, ExpertiseTag, ReferralCapacity
 from rag_core.executors.infrastructure.hierarchy_acl import HierarchyTeamDirectory
+from rag_core.executors.infrastructure.loading import load_executor_registry
 from rag_core.shared_kernel.identifiers import DocumentId, ExecutorId, NodeIdentifier
 
 REPO = Path(__file__).resolve().parents[3]

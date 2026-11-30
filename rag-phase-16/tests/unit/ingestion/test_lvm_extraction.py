@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from rag_core.ingestion.application.pipeline import ingest_file
 from rag_core.ingestion.infrastructure.lvm_prompt import load_lvm_prompt
+from rag_core.ingestion.infrastructure.pipeline import ingest_file
 from rag_core.models.infrastructure.memory import InMemoryModelRegistry
 from rag_core.rag.infrastructure.ollama import (
     OllamaClient,
@@ -30,7 +30,7 @@ def test_scanned_page_with_lvm_yields_tagged_chunk(tmp_path: Path, monkeypatch) 
         return b"fake-png-bytes"
 
     monkeypatch.setattr(
-        "rag_core.ingestion.application.pipeline.render_pdf_page_png", fake_render
+        "rag_core.ingestion.infrastructure.pipeline.render_pdf_page_png", fake_render
     )
     doc = ingest_file(
         path,
@@ -70,7 +70,7 @@ def test_render_failure_falls_back_to_deferred_warning(
         raise PdfRenderError("Pillow is required")
 
     monkeypatch.setattr(
-        "rag_core.ingestion.application.pipeline.render_pdf_page_png", boom
+        "rag_core.ingestion.infrastructure.pipeline.render_pdf_page_png", boom
     )
     doc = ingest_file(
         path, repo_root=REPO, lvm=FakeLvm(), lvm_enabled=True, lvm_prompt="x"

@@ -38,24 +38,24 @@ import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 
+from rag_core.ike.infrastructure.factories import ike_summary_service
+
 ROOT_CANDIDATE = Path(__file__).resolve().parents[1]
 _src = ROOT_CANDIDATE / "src"
 if _src.is_dir() and str(_src) not in sys.path:
     sys.path.insert(0, str(_src))
 
 from rag_core import __version__
-from rag_core.executors.application.services import (
-    ExecutorMatchingService,
-    load_executor_registry,
-)
+from rag_core.executors.application.services import ExecutorMatchingService
 from rag_core.executors.infrastructure.hierarchy_acl import HierarchyTeamDirectory
 from rag_core.executors.infrastructure.issues_acl import referral_requests
-from rag_core.ike.application.services import IkeService, IkeSummaryService
+from rag_core.executors.infrastructure.loading import load_executor_registry
+from rag_core.ike.application.services import IkeService
 from rag_core.ike.infrastructure.executors_acl import executor_names, referrals_by_item
 from rag_core.ike.infrastructure.issues_acl import issue_view
 from rag_core.ike.infrastructure.retrieval_acl import RetrieverKnowledgeSearch
-from rag_core.issues.application.services import load_issue_registry
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
+from rag_core.issues.infrastructure.loading import load_issue_registry
 from rag_core.judging.application.services import LlmJudge, judge_all
 from rag_core.judging.domain.cases import JudgeCase
 from rag_core.judging.domain.metrics import (
@@ -84,9 +84,9 @@ from rag_core.judging.infrastructure.qa_acl import (
 )
 from rag_core.judging.infrastructure.results_files import latest_result, read_json
 from rag_core.qa.domain.fact_check import CitedFactValidator
-from rag_core.rag.application.corpus import build_corpus_records
 from rag_core.rag.application.indexing import build_retriever
 from rag_core.rag.infrastructure.config import RagSettings, load_settings
+from rag_core.rag.infrastructure.corpus import build_corpus_records
 from rag_core.rag.infrastructure.ollama import (
     OllamaChatModel,
     OllamaClient,
@@ -189,7 +189,7 @@ def ike_material(root: Path, settings: RagSettings, corpus) -> dict:
         min_vector=settings.qa.evidence_min_vector,
     )
     graph = ike.build(view, referrals, ike.compare(view))
-    summaries = IkeSummaryService(CitedFactValidator())
+    summaries = ike_summary_service(CitedFactValidator())
     facts = summaries.facts(view, graph, names)
     templates = {
         lang: summaries.template(view, graph, names, lang).text for lang in ("fa", "en")

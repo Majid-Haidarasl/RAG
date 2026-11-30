@@ -47,13 +47,11 @@ if _src.is_dir() and str(_src) not in sys.path:
     sys.path.insert(0, str(_src))
 
 from rag_core import __version__
-from rag_core.executors.application.services import (
-    ExecutorMatchingService,
-    load_executor_registry,
-)
+from rag_core.executors.application.services import ExecutorMatchingService
 from rag_core.executors.infrastructure.hierarchy_acl import HierarchyTeamDirectory
 from rag_core.executors.infrastructure.issues_acl import referral_requests
-from rag_core.hierarchy.application.workflows import load_and_validate
+from rag_core.executors.infrastructure.loading import load_executor_registry
+from rag_core.hierarchy.infrastructure.loading import load_and_validate
 from rag_core.ike.application.services import IkeService
 from rag_core.ike.domain.model import RelationType
 from rag_core.ike.domain.summary import digest
@@ -68,8 +66,8 @@ from rag_core.ike.infrastructure.executors_acl import (
 from rag_core.ike.infrastructure.issues_acl import issue_view
 from rag_core.ike.infrastructure.retrieval_acl import RetrieverKnowledgeSearch
 from rag_core.ike.infrastructure.similar_pairs import similar_issue_pairs
-from rag_core.issues.application.services import load_issue_registry
 from rag_core.issues.infrastructure.hierarchy_acl import HierarchyOrgDirectory
+from rag_core.issues.infrastructure.loading import load_issue_registry
 from rag_core.judging.application.services import LlmJudge, judge_all
 from rag_core.judging.domain.rule_judge import RuleBasedJudge
 from rag_core.judging.infrastructure.config import JudgeSettings, load_judge_settings
@@ -116,9 +114,9 @@ from rag_core.projects.infrastructure.registry_json import (
     registry_from_dict,
 )
 from rag_core.qa.domain.fact_check import CitedFactValidator, source_numbers
-from rag_core.rag.application.corpus import build_corpus_records
 from rag_core.rag.application.indexing import build_retriever
 from rag_core.rag.infrastructure.config import RagSettings, load_settings
+from rag_core.rag.infrastructure.corpus import build_corpus_records
 from rag_core.rag.infrastructure.ollama import (
     OllamaChatModel,
     OllamaClient,

@@ -5,6 +5,13 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- DDD layering: application modules no longer import infrastructure and domain
+  modules no longer import application code (AST test in
+  `tests/unit/hardening/`). File loaders and default wiring moved to
+  `*/infrastructure/` (`loading.py`, `factories.py`, `pipeline.py`,
+  `corpus.py`); `estimate_tokens` moved to `shared_kernel.tokens`;
+  `InMemoryChunkStore` moved to `rag.domain.memory_store`.
+  `rag/application/corpus.py` stays as a re-export for rag-app.
 - `FeedbackReport` adds `strengths`, `weaknesses`, `unclear_assumptions`,
   `technical_risks` and `ambiguities` (spec 15.3), derived from the criterion
   scores, missing sections, recorded evaluator note and clarification requests.

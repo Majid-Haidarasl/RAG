@@ -8,8 +8,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from rag_core.executors.domain.ports import TeamView
-from rag_core.hierarchy.application.workflows import load_and_validate
 from rag_core.hierarchy.domain.model import Organization
+from rag_core.hierarchy.infrastructure.loading import load_and_validate
 from rag_core.shared_kernel.errors import InvariantError, NotFoundError
 from rag_core.shared_kernel.identifiers import NodeIdentifier
 

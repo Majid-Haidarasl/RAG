@@ -5,11 +5,8 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 
-from rag_core.hierarchy.application.workflows import (
-    LoadedRegistry,
-    catalog_index,
-    load_and_validate,
-)
+from rag_core.hierarchy.application.workflows import LoadedRegistry, catalog_index
+from rag_core.hierarchy.infrastructure.loading import load_and_validate
 from rag_core.hierarchy.infrastructure.registry_csv import (
     CsvRegistryLoader,
     RegistryRows,
