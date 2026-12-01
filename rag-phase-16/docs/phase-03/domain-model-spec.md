@@ -127,7 +127,7 @@ Invariants:
 
 1. An issue has a non-empty title, a root `IssueId` (not a `/SUFFIX` id) and an owning node.
 2. A sub-issue id must be a child of this root (`AR-ISS-024/WIN` of `AR-ISS-024`); positions are ≥ 1 and unique; adding a sub-issue emits `IssueDecomposed`.
-3. Progress is always computed through the root: resolved/archived → 100; otherwise the mean of sub-issue progress if any exist, else the optional explicit value, else 0. The value is always in [0, 100].
+3. Progress is always computed through the root: resolved/archived → 100; otherwise the mean of sub-issue progress if any exist, else the optional explicit value, else 0. The value is always in [0, 100]. The spec 14.1 factor estimate (`issues/domain/progress.py`, weights in `config/rag.yaml` `issues.progress`) is used when no explicit value is recorded; see `docs/phase-07/issue-model.md`.
 4. Priority is deterministic: `3 * urgency + 2 * risk + dependents` (each input in 0–10). Ranking is a stable sort by descending score, then `IssueId`.
 5. A project record has a title, an owning node and optional related issue ids.
 

@@ -122,7 +122,7 @@ Expected registry-only graph for AR-ISS-024: 89 relations — relates_to 23, par
 3. Template summary in Persian or English, or an LLM summary (`qwen3:8b`, thinking off) from the same facts.
 4. `check_summary` uses the Phase 8 `CitedFactValidator`: every id and number in the summary must appear in the facts; coverage = sub-issue ids mentioned / sub-issues.
 
-Progress: Phase 7 `Issue.progress()` averages the sub-issues; the IKE view uses the recorded physical progress (62%) when the registry has it.
+Progress: the IKE view uses the recorded physical progress (62%) when the registry has it; otherwise the spec 14.1 factor estimate (`factor_progress`, with executor mapping taken from the IKE executor links).
 
 ## 7. Check script
 

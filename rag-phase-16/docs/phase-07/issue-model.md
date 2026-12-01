@@ -92,6 +92,45 @@ stateDiagram-v2
 
 Phase 3 status names are kept as aliases: new→open; analysing, knowledge_identified and executor_identified→triaged; solution_proposed→in_progress; awaiting_decision and unresolved→blocked; archived→closed.
 
+### Progress (spec 14.1) and the sample statuses
+
+`Issue.progress()` is still the Phase 7 roll-up used by the closure rules: resolved/closed → 100, else the mean of sub-issue progress, else `explicit_progress`, else 0.
+
+`issues/domain/progress.py` `factor_progress(issue, evidence, config)` is the spec 14.1 estimate. It is deterministic and calls no model.
+
+1. resolved or closed → 100;
+2. `explicit_progress` (recorded progress, e.g. 62% for AR-ISS-024) → that value, as an override;
+3. otherwise a weighted mean of the seven 14.1 factors, each scored 0–1:
+
+| Factor | Score | Weight |
+|---|---|---|
+| `subissues_defined` | 1 if the issue has sub-issues | 0.10 |
+| `knowledge_support` | min(1, supporting knowledge / 3); the count is the larger of the caller's evidence and the distinct related documents of the issue and its sub-issues | 0.15 |
+| `executor_mapped` | 1 if an executor is mapped (evidence, or `executors` on a sub-issue) | 0.10 |
+| `answer_proposed` | 1 if an answer or solution is proposed (evidence) | 0.20 |
+| `research_complete` | 1 if required research is done; counted only when research is required | 0.10 |
+| `subissue_resolution` | mean sub-issue progress / 100; counted only when sub-issues exist | 0.25 |
+| `review_approved` | 1 if review / approval is recorded (evidence) | 0.10 |
+
+Factors that do not apply are left out of the denominator. An unresolved issue is capped at 99, so 100 still means resolved. The weights, `knowledge_target: 3` and `max_unresolved: 99` are in `config/rag.yaml` `issues.progress`; the domain constants are the fallback and a test checks that they match the file. Facts the issue aggregate does not hold (retrieved knowledge, a proposed answer, research, review) come in as `ProgressEvidence`. A missing fact counts as "not yet". The IKE view uses this estimate when the registry has no recorded progress.
+
+The status machine keeps its seven states. The spec 14.1 sample statuses map onto them as follows. `ProgressBreakdown.stage` gives the finer label as a read-only value; it never changes `Issue.status`:
+
+| Spec 14.1 sample status | State | How the label is chosen |
+|---|---|---|
+| جدید (new) | open | – |
+| در حال تحلیل (analysing) | triaged / reopened | no knowledge, executor or answer yet |
+| دانش شناسایی شده است (knowledge_identified) | triaged / reopened | `knowledge_support` > 0 |
+| مجری شناسایی شده است (executor_identified) | triaged / reopened | `executor_mapped` = 1 |
+| راه‌حل پیشنهاد شده است (solution_proposed) | triaged / reopened | `answer_proposed` = 1 |
+| در حال اجرا (in_progress) | in_progress | – |
+| در انتظار تصمیم (awaiting_decision) | blocked | reserved decision |
+| حل‌شده (resolved) | resolved | – |
+| حل‌نشده (unresolved) | blocked | not a reserved decision |
+| بایگانی‌شده (archived) | closed | – |
+
+Three of the sample statuses share the `triaged` state. They differ only by the progress factors, not by a stored status. Older data that stores `solution_proposed` still loads as `in_progress` through the alias.
+
 ### Aggregate invariants
 
 1. **A parent cannot resolve or close as fixed while any sub-issue is open.** AR-ISS-024 §7: "Resolving one sub-issue does not close the parent issue."
