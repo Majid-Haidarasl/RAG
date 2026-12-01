@@ -99,7 +99,8 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
   is true; `scripts/run_ike_check.py` writes `IkeGraph.to_dict()` JSON there.
   API startup, `run_rag_demo.py`, and `run_eval_check.py` pass the graph into QA
   so related issues/executors fill when the file exists.
-- Reference run: about 1840 core tests and 46 api tests; a few may be skipped depending on the machine.
+- Core test suite: 1980 tests pass (full `pytest` in rag-phase-16, 10 Azar 1405 / 1 Dec 2026);
+  the api suite (46 at release) was not re-counted. A few may be skipped depending on the machine.
 
 ## [1.0.0] — 1405-09-03, Phase 16, release
 

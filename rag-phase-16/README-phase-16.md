@@ -65,7 +65,7 @@ bash scripts/setup_and_test.sh 2>&1 | tee ~/rag-phase-16-run.log
 
 ## در خلاصه چه انتظاری داریم
 
-- تست‌ها: حدود ۱۸۴۰ تست هسته و ۴۶ تست `api`؛ بسته به ماشین ممکن است چند مورد `skipped` باشد.
+- تست‌ها: ۱۹۸۰ تست هسته (اجرای ۱۰ آذر ۱۴۰۵) و ۴۶ تست `api` (شمارش زمان انتشار)؛ بسته به ماشین ممکن است چند مورد `skipped` باشد.
 - خط `version: 1.0.0 places=7/7`
 - خط `docs: complete=14/14`
 - خط `phrase_scan: files=… phrases=11 hits=0`
