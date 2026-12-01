@@ -5,6 +5,14 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Possible answer / solution for an issue (spec 12.5): `PossibleAnswerService`
+  and `PossibleSolution` in the IKE context. Direct answer and citations come
+  from the node-scoped Q&A (kept only when grounded and, with a judge,
+  accepted); solution path, research needed, suggested executors, known limits
+  and related unresolved issues come from the IKE graph and records. Without a
+  usable answer it says the knowledge is insufficient (fa + en) instead of
+  answering. `ike/infrastructure/solution_acl.py` adapts the Q&A service and
+  judge.
 - TransferPackage carries typed content (spec 10.3) next to its text fields:
   `TransferContent` in `transfer/domain/content.py` with node identity, projects
   and their research, achievements, challenges, issues with sub-issues and

@@ -124,6 +124,22 @@ Expected registry-only graph for AR-ISS-024: 89 relations — relates_to 23, par
 
 Progress: the IKE view uses the recorded physical progress (62%) when the registry has it; otherwise the spec 14.1 factor estimate (`factor_progress`, with executor mapping taken from the IKE executor links).
 
+### 6.1 Possible answer / solution (spec 12.5)
+
+`PossibleAnswerService.propose(issue, graph, …)` (`ike/application/solution.py`, value objects and rules in `ike/domain/solution.py`) returns a `PossibleSolution` for one issue:
+
+| Part | Source |
+|---|---|
+| direct answer, citations | the Phase 8 node-scoped Q&A at the issue's owner node, through `GroundedAnswerPort` (`ike/infrastructure/solution_acl.py`: `QaAnswerAdapter`); kept only when the answer is `answered`, has verified citations, every fact is supported and, when a judge is given, the judge accepts it |
+| confidence, judge score | Q&A retrieval confidence; Phase 10 `CaseJudge` verdict on the answer as a Q&A case (`judge_case_from_answer`, cited chunk texts as sources) |
+| solution path | one step per sub-issue from the IKE digest, blockers first, closed ones last; action by rule: `unblock`, `decision` (reserved), `fill_knowledge`, `assign_executor`, `proceed`, `done` |
+| research needed | IKE knowledge lacks of open sub-issues, plus research-gap results passed in (`research_needs`) |
+| suggested executor | lead and collaborators of open sub-issues on the IKE graph, with names |
+| known limits | reserved decisions, open blockers, missing executor, knowledge lacks, conflicting documents, and why there is no answer (`answer_insufficient_context`, `answer_out_of_scope` with the node to ask, `answer_not_grounded`, `answer_rejected_by_judge`, `answer_error:*`, `answer_not_requested`) |
+| related unresolved issues | related, similar and duplicate issues whose known status is not closed (`issue_statuses`) |
+
+Without a usable answer the status is `insufficient_knowledge`, the direct answer and citations stay empty and `insufficient` holds a fixed statement in Persian and English; the other parts are still filled from the records. The service writes no text itself and needs no model when the port is a fake; unit tests use fakes only (`tests/unit/ike/test_possible_solution.py`). It is not wired into a check script yet.
+
 ## 7. Check script
 
 `scripts/run_ike_check.py` (called by `scripts/setup_and_test.sh` after the Phase 8 step) loads the registries, matches AR-ISS-024 and the flat issues, compares knowledge offline, builds the registry and offline graphs, writes template summaries, and — only with Ollama and both models — refreshes the Phase 8 index, compares with the hybrid retriever and asks `qwen3:8b` for Persian and English summaries. The live step never changes PASS/FAIL. Results: `results/phase-09/ike-check-<UTC>.json`.
