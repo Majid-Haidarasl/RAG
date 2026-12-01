@@ -9,12 +9,14 @@ but no adapter is wired in Phase 7 and tests never call Ollama.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:  # pragma: no cover
     from rag_core.issues.domain.decomposition import SubIssueDraft
     from rag_core.issues.domain.model import Issue
+    from rag_core.issues.domain.suggestions import ExecutorSuggestion
 
 
 @dataclass(frozen=True)
@@ -58,3 +60,11 @@ class IssueDecomposer(Protocol):
     """Rule-based by default; an LLM-backed adapter may implement the same port."""
 
     def decompose(self, issue: Issue) -> list[SubIssueDraft]: ...
+
+
+class ExecutorSuggester(Protocol):
+    """Suggests executors for an issue (implemented by the executors context)."""
+
+    def suggest(
+        self, issue: Issue, drafts: Sequence[SubIssueDraft] = ()
+    ) -> list[ExecutorSuggestion]: ...

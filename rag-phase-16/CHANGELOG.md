@@ -5,6 +5,11 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Issue intake suggests a category, an AR-SW-022 priority (P1 only for a
+  complete outage), sub-issue codes and executors (spec 12.1):
+  `IntakeSuggester`, `IntakeOutcome.suggestions`, the `ExecutorSuggester`
+  port and `MatcherExecutorSuggester` in the executors ACL. Suggestions never
+  change the issue.
 - Issue comparison also covers prior promoted answers, projects and
   challenges / unsolved issues (spec 12.4): `IssueComparator.compare_references`,
   `IssueProfile.of_reference`, the `issues/infrastructure/references_acl.py`
