@@ -24,6 +24,12 @@ from rag_core.knowledge.domain.services import Citation
 from rag_core.shared_kernel.errors import InvariantError
 from rag_core.shared_kernel.identifiers import DocumentId, NodeIdentifier
 from rag_core.shared_kernel.language import LanguageCode
+from rag_core.transfer.domain.content import (
+    NodeTracking,
+    ReportIdentity,
+    TransferContent,
+    build_content,
+)
 from rag_core.transfer.domain.items import (
     CapacitySummary,
     IssueGroup,
@@ -61,6 +67,7 @@ class PackageDraft:
     dropped_closed: tuple[str, ...] = ()
     trimmed: int = 0
     events: list[str] = field(default_factory=list)
+    content: TransferContent | None = None
 
     @property
     def detail_level(self) -> str:
@@ -99,12 +106,23 @@ class PackageDraft:
             "received_from": list(self.received_from),
             "expected_children": self.expected_children,
             "trimmed": self.trimmed,
+            "content": self.content.to_dict() if self.content is not None else None,
         }
 
 
 def _citation(text: str) -> Citation:
     doc, _, version = text.partition("@")
     return Citation(DocumentId(doc), version, LanguageCode.FA)
+
+
+def _tracking(sender: NodeKnowledge, children: list[Any]) -> NodeTracking:
+    """The sender's own tracking data, then what its children reported."""
+    tracking = sender.tracking or NodeTracking()
+    for child in children:
+        content = getattr(child, "transfer_content", None)
+        if content is not None:
+            tracking = tracking.merge(content.tracking)
+    return tracking
 
 
 class TransferPackageBuilder:
@@ -204,12 +222,29 @@ class TransferPackageBuilder:
             raise InvariantError(
                 f"{sender.node_id}: package has {longest} words, max is {rule.max_words}"
             )
+        content = build_content(
+            ReportIdentity(
+                cycle_id=cycle_id,
+                node_id=sender.node_id,
+                layer=sender.layer,
+                target_node=target_node,
+                target_layer=rule.receiving_layer,
+                detail_level=rule.level.value,
+                node_name_en=sender.name_en,
+                node_name_fa=sender.name_fa,
+            ),
+            items,
+            capacity,
+            citations,
+            _tracking(sender, children),
+        )
         package = TransferPackage.assemble(
             source_node=NodeIdentifier(sender.node_id),
             target_node=NodeIdentifier(target_node),
             rules=rule.ruleset(min_judge_score=min_judge_score),
             fields=rendered.fields,
             citations=[_citation(c) for c in citations],
+            content=content,
         )
         return PackageDraft(
             cycle_id=cycle_id,
@@ -228,4 +263,5 @@ class TransferPackageBuilder:
             expected_children=expected_children,
             dropped_closed=dropped,
             trimmed=limit - n,
+            content=content,
         )

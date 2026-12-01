@@ -21,6 +21,7 @@ from enum import StrEnum
 from typing import Any
 
 from rag_core.shared_kernel.errors import InvariantError
+from rag_core.transfer.domain.content import NodeTracking
 
 OPEN_STATUSES = frozenset({"open", "triaged", "in_progress", "blocked", "reopened"})
 STATUS_RANK = {
@@ -55,6 +56,8 @@ class IssueContext:
     due_on: str = ""
     risk: int = 0
     customer: str = ""
+    # spec 14.1 factor estimate (Phase 7), used only when ``progress`` is not recorded
+    progress_estimate: int | None = None
 
     def __post_init__(self) -> None:
         if not self.issue_id.strip():
@@ -63,7 +66,7 @@ class IssueContext:
             raise InvariantError(f"{self.issue_id}: issue context needs a title")
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "issue_id": self.issue_id,
             "title_en": self.title_en,
             "title_fa": self.title_fa,
@@ -76,6 +79,9 @@ class IssueContext:
             "risk": self.risk,
             "customer": self.customer,
         }
+        if self.progress_estimate is not None:
+            data["progress_estimate"] = self.progress_estimate
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> IssueContext:
@@ -91,6 +97,7 @@ class IssueContext:
             due_on=str(data.get("due_on", "")),
             risk=int(data.get("risk", 0)),
             customer=str(data.get("customer", "")),
+            progress_estimate=data.get("progress_estimate"),
         )
 
 
@@ -411,6 +418,8 @@ class NodeKnowledge:
     documents: tuple[DocumentRef, ...] = ()
     items: tuple[TransferItem, ...] = ()
     executors: tuple[ExecutorRef, ...] = ()
+    # projects, research, achievements, challenges, gaps and RFPs (spec 10.3)
+    tracking: NodeTracking | None = None
 
     def __post_init__(self) -> None:
         if not self.node_id.strip():

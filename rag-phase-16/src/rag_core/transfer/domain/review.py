@@ -22,6 +22,7 @@ from typing import Any, Protocol
 
 from rag_core.shared_kernel.fact_ports import FactValidator, FactVerdict
 from rag_core.transfer.domain.builder import LANGUAGES, PackageDraft
+from rag_core.transfer.domain.content import TransferContent
 from rag_core.transfer.domain.items import CapacitySummary, TransferItem
 from rag_core.transfer.domain.model import PackageStatus
 
@@ -148,6 +149,8 @@ class PackageReviewer:
             if not v.accepted
         ]
         review = PackageReview(grounding, tuple(verdicts), not reasons, tuple(reasons))
+        if draft.content is not None:
+            draft.package.content = draft.content.with_judge(verdicts)
         if review.accepted:
             draft.package.accept()
         else:
@@ -220,8 +223,18 @@ class BuiltPackage:
     def accepted(self) -> bool:
         return self.draft.package.status is PackageStatus.ACCEPTED
 
+    @property
+    def transfer_content(self) -> TransferContent | None:
+        """Typed spec 10.3 content, with the judge scores once reviewed."""
+        content = self.draft.content
+        if content is None or self.review is None:
+            return content
+        return content.with_judge(self.review.verdicts)
+
     def content(self) -> dict[str, Any]:
         data = self.draft.content_dict()
+        typed = self.transfer_content
+        data["content"] = typed.to_dict() if typed is not None else None
         data["status"] = self.status
         data["review"] = self.review.to_dict() if self.review else None
         return data
