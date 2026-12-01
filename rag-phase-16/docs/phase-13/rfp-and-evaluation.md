@@ -139,6 +139,18 @@ Rules: a proposal that misses a required response section is **not compliant** a
 
 `link_knowledge` checks every blueprint link (node exists, executor exists and works in that node, linked requirements exist) and writes the outcome row (RFP, sub-issue, issues, owner node, selected proposal, weighted score, evidence). `knowledge_linked` requires every link valid and an outcome with sub-issue and decision: 7 links, 6 nodes, 6 executors, outcome `AR-ISS-024/WEB ← PRP-A`.
 
+### 7.1 Generated documents as knowledge items (spec 7.1, 15.1)
+
+The generated RFP, the evaluation report and each bidder feedback are also recorded as `KnowledgeItem`s (`knowledge/application/generated.py`, through `rfp/infrastructure/knowledge_acl.py` and `proposals/infrastructure/knowledge_acl.py`). No model is used.
+
+| Document | Document id | `subject_domain` | Chunks |
+|---|---|---|---|
+| RFP draft | the RFP id, `AR-RFP-1403-07` | `rfp` | one per RFP section |
+| Evaluation report | `AR-EVL-1403-07` | `proposal_evaluation` | one per proposal (score lines, rank, compliance, price, duration) + `decision` |
+| Bidder feedback | stable `AR-FBK-NNNN-NNNN` from the RFP and proposal ids | `feedback` | the feedback text + the non-empty `FeedbackReport` lists + `recommendation` |
+
+Each language is a version of the same item. The version metadata has `knowledge_type`, `origin_issues` (the RFP links to `AR-ISS-024/WEB`, `AR-ISS-024` and `AR-ISS-035`), `source_refs` (`AR-RFP-025` for the RFP) and the RFP or proposal ids. The content hash stands in for the file SHA-256: the same text again is `unchanged`, and a changed text becomes the next minor version with the old chunks retired (the Phase 5 lifecycle). `scripts/run_rfp_check.py` records them in an in-memory repository and writes the outcomes to `knowledge_records` in the results JSON. This is not a gated check.
+
 ## 8. Negative controls
 
 | Group | Broken copy | Expected code |

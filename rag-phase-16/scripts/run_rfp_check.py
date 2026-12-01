@@ -60,6 +60,8 @@ from rag_core.judging.application.services import LlmJudge, judge_all
 from rag_core.judging.domain.rule_judge import RuleBasedJudge
 from rag_core.judging.infrastructure.config import JudgeSettings, load_judge_settings
 from rag_core.judging.infrastructure.prompt_yaml import load_judge_prompts, load_rubric
+from rag_core.knowledge.application.generated import GeneratedKnowledgeRecorder
+from rag_core.knowledge.infrastructure.memory import InMemoryKnowledgeItemRepository
 from rag_core.prioritization.application.services import PrioritizationService
 from rag_core.prioritization.domain.scoring import PriorityScorer
 from rag_core.prioritization.infrastructure.judging_acl import verdict_dict
@@ -83,6 +85,10 @@ from rag_core.proposals.application.services import ProposalService
 from rag_core.proposals.infrastructure.csv_export import (
     export_tables,
     round_trip_problems,
+)
+from rag_core.proposals.infrastructure.knowledge_acl import (
+    evaluation_document,
+    feedback_document,
 )
 from rag_core.proposals.infrastructure.registry_json import (
     read_registry_dict,
@@ -128,6 +134,7 @@ from rag_core.rfp.infrastructure.judging_acl import (
     rfp_task,
     summary_case,
 )
+from rag_core.rfp.infrastructure.knowledge_acl import rfp_document
 from rag_core.rfp.infrastructure.prompts_yaml import RfpPrompts, load_rfp_prompts
 from rag_core.shared_kernel.errors import DomainError
 from rag_core.transfer.infrastructure.sources_acl import document_versions
@@ -553,6 +560,32 @@ def main() -> int:
         else None
     )
 
+    # ---- generated RFPs, evaluation report and feedback as knowledge items (spec 7.1 / 15.1)
+    recorder = GeneratedKnowledgeRecorder(InMemoryKnowledgeItemRepository())
+    knowledge_records: list[dict] = []
+    try:
+        bp_by_rfp = {b.rfp_id: b for b in blueprints}
+        for rid, by_lang in run.drafts.items():
+            if rid in bp_by_rfp:
+                for d in by_lang.values():
+                    knowledge_records.append(
+                        recorder.record(rfp_document(d, bp_by_rfp[rid])).to_dict()
+                    )
+        bp_eval = bp_by_rfp.get(evaluation.rfp_id) if evaluation is not None else None
+        if evaluation is not None and bp_eval is not None:
+            for lang in langs:
+                knowledge_records.append(
+                    recorder.record(evaluation_document(evaluation, bp_eval, lang)).to_dict()
+                )
+            for pid, by_lang in feedback.items():
+                for lang, f in by_lang.items():
+                    report = feedback_reports.get(pid, {}).get(lang)
+                    knowledge_records.append(
+                        recorder.record(feedback_document(f, bp_eval, report)).to_dict()
+                    )
+    except DomainError as exc:
+        errors.append(f"knowledge records: {type(exc).__name__}: {exc}")
+
     # ---- negative controls
     neg_bp = (
         [
@@ -839,6 +872,7 @@ def main() -> int:
             f"{pid}/{lang}": verdict_dict(r) for (pid, lang), r in fb_results.items()
         },
         "knowledge": knowledge.to_dict() if knowledge is not None else None,
+        "knowledge_records": knowledge_records,
         "negative_controls": {
             "blueprint": neg_bp,
             "proposals": neg_prp,
@@ -979,6 +1013,14 @@ def main() -> int:
             f"executors={len(knowledge.executors)} outcome={o.item if o else '-'}<-{o.selected if o else '-'}"
             + "".join(
                 f" BAD={r.link_id}:{r.problem}" for r in knowledge.links if not r.valid
+            )
+        )
+    if knowledge_records:
+        print(
+            "knowledge_records: "
+            + ", ".join(
+                f"{r['document_id']}/{r['language']}={r['kind']}:{r['action']}"
+                for r in knowledge_records
             )
         )
     kinds: dict[str, list[int]] = {}
