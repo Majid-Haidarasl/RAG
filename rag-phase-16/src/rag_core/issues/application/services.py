@@ -15,8 +15,13 @@ from rag_core.issues.domain.comparison import (
 )
 from rag_core.issues.domain.decomposition import RuleBasedDecomposer, SubIssueDraft
 from rag_core.issues.domain.model import Issue, RelativePosition
-from rag_core.issues.domain.ports import IssueDecomposer, OrgDirectory
+from rag_core.issues.domain.ports import (
+    ExecutorSuggester,
+    IssueDecomposer,
+    OrgDirectory,
+)
 from rag_core.issues.domain.repositories import IssueRepository
+from rag_core.issues.domain.suggestions import IntakeSuggester, IntakeSuggestions
 from rag_core.issues.domain.validation import (
     IssueRegistryValidator,
     IssueValidationReport,
@@ -61,6 +66,7 @@ class IntakeOutcome:
     registered: bool
     position: RelativePosition
     references: ComparisonResult | None = None  # spec 12.4 answers / projects / challenges
+    suggestions: IntakeSuggestions | None = None  # spec 12.1 category / priority / executors
 
 
 class IssueService:
@@ -71,7 +77,11 @@ class IssueService:
         comparator: IssueComparator | None = None,
         decomposer: IssueDecomposer | None = None,
         references: Sequence[IssueProfile] = (),
+        suggester: IntakeSuggester | None = None,
+        executor_suggester: ExecutorSuggester | None = None,
     ) -> None:
+        self.suggester = suggester or IntakeSuggester()
+        self.executor_suggester = executor_suggester
         self.references = list(references)
         self.repo = repository
         self.directory = directory
@@ -102,6 +112,21 @@ class IssueService:
     def compare_references(self, issue: Issue) -> ComparisonResult:
         """Related prior answers, projects and challenges (spec 12.4)."""
         return self.comparator.compare_references(issue, self.references)
+
+    def suggest(self, issue: Issue) -> IntakeSuggestions:
+        """Suggested category, priority, sub-issues and executors; never applied."""
+        drafts = () if issue.subissues else tuple(self.plan_subissues(issue))
+        executors = (
+            tuple(self.executor_suggester.suggest(issue, drafts))
+            if self.executor_suggester is not None
+            else ()
+        )
+        return IntakeSuggestions(
+            category=self.suggester.category(issue),
+            priority=self.suggester.priority(issue),
+            executors=executors,
+            subissues=tuple(d.code for d in drafts),
+        )
 
     def intake(
         self, issue: Issue, *, register_duplicates: bool = False
@@ -142,6 +167,7 @@ class IssueService:
             registered,
             issue.relative_position(self.directory),
             self.compare_references(issue) if self.references else None,
+            self.suggest(issue),
         )
 
     def plan_subissues(self, issue: Issue) -> list[SubIssueDraft]:

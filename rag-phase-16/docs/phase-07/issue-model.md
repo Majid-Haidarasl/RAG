@@ -207,6 +207,17 @@ The thresholds were calibrated on this small seed set. Revisit them when real is
 
 **Azarpakhsh worked example.** The issue text names the RAID controller and RAM, the Windows client and drivers, web reporting delay, and the contract / delivery date / penalty. Decomposition produces HW → N-HW-REP, WIN → N-SW-WIN (after HW), WEB → N-SW-WEB and LEG → N-ADM-LEG (after HW, reserved). This is the same set as the seeded registry and the AR-ISS-024 table. The table lists HW, WIN and LEG; WEB comes from §1 and §5 of the document. Closure needs all three evidence groups (§7): tested hardware with joint Windows results, accepted software scope including web reporting, and a written disposition of the delivery date and contractual responsibility.
 
+### Intake suggestions (spec 12.1)
+
+`IssueService.intake` also returns `IntakeOutcome.suggestions` (`IssueService.suggest`, `issues/domain/suggestions.py`). They never change the issue; the person registering it decides.
+
+* **Category.** `CategoryRule` phrases (English and Persian, matched like decomposition) per `IssueCategory`. Delivery delay is an *umbrella* rule: when it hits the title it wins, because hardware, software and contract are its cause paths (AR-ISS-024). Otherwise title hits rank first, then description hits, then rule order. No hit means no suggestion.
+* **Priority (AR-SW-022 s.4).** P1 only for a complete outage; P2 for substantial partial impact (slow, partial outage, incompatibility) or high/critical severity; P3 for a low-impact defect or ordinary request; P4 for low-severity planned work. A delay alone is never P1.
+* **Sub-issues.** Codes of the planned decomposition (when the issue has none yet).
+* **Executors.** Through the `ExecutorSuggester` port. `executors/infrastructure/issues_acl.py` → `MatcherExecutorSuggester` runs the AR-EXE-023 matcher per planned sub-issue (or per existing sub-issue, or the whole issue) and keeps up to three eligible candidates each. No port wired means no executor suggestions.
+
+On the seed registry the suggested category and priority match all seven recorded values, and the category matches all four samples (unit tests). The rules were written against this small set and need review on real issues.
+
 ## 7. Seed registry (`data/issues/`)
 
 * `issue-registry.json` holds AR-ISS-024 from the corpus and six synthetic issues derived from corpus facts:
