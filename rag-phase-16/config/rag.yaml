@@ -82,6 +82,17 @@ issues:
       documents: 0.30
       category: 0.15
       contract: 0.20
+  progress:                          # spec 14.1 factor weights (issues/domain/progress.py)
+    knowledge_target: 3              # supporting knowledge items that count as full support
+    max_unresolved: 99               # cap for an unresolved issue; 100 stays "resolved"
+    weights:
+      subissues_defined: 0.10
+      knowledge_support: 0.15
+      executor_mapped: 0.10
+      answer_proposed: 0.20
+      research_complete: 0.10        # counted only when research is required
+      subissue_resolution: 0.25      # mean sub-issue progress; counted only with sub-issues
+      review_approved: 0.10
 
 ingestion:
   lvm:

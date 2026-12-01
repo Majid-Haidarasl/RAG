@@ -5,6 +5,13 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Issue progress follows the spec 14.1 factors when no progress is recorded:
+  `factor_progress` in `issues/domain/progress.py` (sub-issues defined,
+  supporting knowledge, executor mapping, proposed answer, required research,
+  sub-issue resolution, review). Resolved stays 100 and `explicit_progress`
+  stays an override. Weights are in `config/rag.yaml` `issues.progress`. The
+  IKE view uses it; `Issue.progress()` keeps the Phase 7 roll-up. The spec
+  sample statuses map onto the seven states as a read-only `stage` label.
 - Issue intake suggests a category, an AR-SW-022 priority (P1 only for a
   complete outage), sub-issue codes and executors (spec 12.1):
   `IntakeSuggester`, `IntakeOutcome.suggestions`, the `ExecutorSuggester`

@@ -20,6 +20,12 @@ from rag_core.issues.domain.comparison import (
     TEXT_WEIGHT,
     ComparisonConfig,
 )
+from rag_core.issues.domain.progress import (
+    DEFAULT_PROGRESS_WEIGHTS,
+    KNOWLEDGE_TARGET,
+    MAX_UNRESOLVED,
+    ProgressConfig,
+)
 from rag_core.rag.domain.retriever import RetrievalConfig
 from rag_core.shared_kernel.errors import InvariantError
 
@@ -164,10 +170,29 @@ class IssuesComparisonSettings:
 
 
 @dataclass(frozen=True)
+class IssuesProgressSettings:
+    """Spec 14.1 factor weights for ``factor_progress`` (``issues.progress``)."""
+
+    knowledge_target: int = KNOWLEDGE_TARGET
+    max_unresolved: int = MAX_UNRESOLVED
+    weights: dict[str, float] = field(
+        default_factory=lambda: dict(DEFAULT_PROGRESS_WEIGHTS)
+    )
+
+    def to_progress_config(self) -> ProgressConfig:
+        return ProgressConfig(
+            weights=dict(self.weights),
+            knowledge_target=self.knowledge_target,
+            max_unresolved=self.max_unresolved,
+        )
+
+
+@dataclass(frozen=True)
 class IssuesSettings:
     comparison: IssuesComparisonSettings = field(
         default_factory=IssuesComparisonSettings
     )
+    progress: IssuesProgressSettings = field(default_factory=IssuesProgressSettings)
 
 
 @dataclass(frozen=True)
@@ -248,7 +273,7 @@ def _build_issues(data: dict[str, Any] | None) -> IssuesSettings:
         return IssuesSettings()
     if not isinstance(data, dict):
         raise InvariantError("config section 'issues' must be a mapping")
-    unknown = sorted(set(data) - {"comparison"})
+    unknown = sorted(set(data) - {"comparison", "progress"})
     if unknown:
         raise InvariantError(f"unknown keys in 'issues': {', '.join(unknown)}")
     comparison = _build(
@@ -256,11 +281,17 @@ def _build_issues(data: dict[str, Any] | None) -> IssuesSettings:
     )
     # Validate blend weights via ComparisonConfig (raises InvariantError).
     comparison.to_comparison_config()
-    return IssuesSettings(comparison=comparison)
+    progress = _build(IssuesProgressSettings, data.get("progress"), "issues.progress")
+    progress.to_progress_config()
+    return IssuesSettings(comparison=comparison, progress=progress)
 
 
 def comparison_config_from_settings(settings: RagSettings) -> ComparisonConfig:
     return settings.issues.comparison.to_comparison_config()
+
+
+def progress_config_from_settings(settings: RagSettings) -> ProgressConfig:
+    return settings.issues.progress.to_progress_config()
 
 
 def settings_from_dict(data: dict[str, Any]) -> RagSettings:

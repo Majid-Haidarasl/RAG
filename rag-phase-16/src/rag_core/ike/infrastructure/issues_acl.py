@@ -9,6 +9,11 @@ from collections.abc import Mapping, Sequence
 
 from rag_core.ike.domain.views import IssueView, SubItemView
 from rag_core.issues.domain.model import Issue, SubIssue
+from rag_core.issues.domain.progress import (
+    ProgressConfig,
+    ProgressEvidence,
+    factor_progress,
+)
 
 
 def sub_item_view(
@@ -31,11 +36,17 @@ def sub_item_view(
     )
 
 
-def recorded_progress(issue: Issue) -> int:
-    """Recorded physical progress (AR-ISS-024: 62%) when present, else the Phase 7 roll-up."""
+def recorded_progress(
+    issue: Issue,
+    *,
+    executor_mapped: bool = False,
+    config: ProgressConfig | None = None,
+) -> int:
+    """Recorded physical progress (AR-ISS-024: 62%) when present, else the spec 14.1 factors."""
     if issue.explicit_progress is not None:
         return int(issue.explicit_progress)
-    return int(issue.progress())
+    evidence = ProgressEvidence(executor_mapped=executor_mapped)
+    return int(factor_progress(issue, evidence, config).progress)
 
 
 def issue_view(
@@ -48,7 +59,9 @@ def issue_view(
         title=issue.title,
         owner_node=str(issue.owning_node),
         status=issue.status.value,
-        progress_percent=recorded_progress(issue),
+        progress_percent=recorded_progress(
+            issue, executor_mapped=any(by_item.values())
+        ),
         title_fa=issue.title_fa,
         customer=issue.customer,
         contract_ref=str(issue.contract_ref) if issue.contract_ref else "",
