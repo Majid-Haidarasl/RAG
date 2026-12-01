@@ -73,7 +73,7 @@ bash scripts/setup_and_test.sh 2>&1 | tee ~/rag-phase-16-run.log
 - خط `changelog: versions=14 newest=1.0.0 problems=0`
 - خط `presentation: presentation/armanrayan-rag-core.pptx slides=15 source=yes problems=0`
 - خط `evidence: present=13/13`
-- خط `checklist: deliverables=80 done=63 external=13 run=3 planned=1 phases=16 problems=0`
+- خط `checklist: deliverables=80 done=64 external=12 run=3 planned=1 phases=16 problems=0`
 - خط `checklist_phases: 1=done 2=external 3=done … 15=done 16=partial`
 - خط `eval_defaults: retrieval=baseline qa_prompt=qa.answer judge_prompt=strict_precheck ai_ids=baseline expected=4/4 problems=0`
 - چهار خط `live_confirm … agrees=yes` و `readiness: ready=yes live_confirmed=4/4`
