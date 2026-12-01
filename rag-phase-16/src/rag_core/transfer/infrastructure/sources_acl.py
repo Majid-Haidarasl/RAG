@@ -15,11 +15,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
+from decimal import ROUND_HALF_UP, Decimal
 
 from rag_core.executors.domain.model import Executor
 from rag_core.hierarchy.domain.model import Organization
 from rag_core.hierarchy.domain.ownership import DocumentOwnership, OwnershipRole
 from rag_core.issues.domain.model import Issue
+from rag_core.issues.domain.progress import factor_progress
 from rag_core.transfer.domain.items import (
     DocumentRef,
     ExecutorRef,
@@ -73,7 +75,16 @@ def issue_context(issue: Issue) -> IssueContext:
         due_on=issue.due_on.isoformat() if issue.due_on else "",
         risk=issue.risk,
         customer=issue.customer,
+        progress_estimate=None
+        if issue.explicit_progress is not None
+        else _estimate(issue),
     )
+
+
+def _estimate(issue: Issue) -> int:
+    """Spec 14.1 factor progress (Phase 7), whole percent rounded half up."""
+    value = factor_progress(issue).progress.value
+    return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def items_for_node(

@@ -77,6 +77,11 @@ from rag_core.processing.domain.plan import (
     build_plan,
 )
 from rag_core.processing.infrastructure.hierarchy_acl import tree_nodes
+from rag_core.projects.infrastructure.config import load_project_settings
+from rag_core.projects.infrastructure.registry_json import (
+    read_registry_dict,
+    registry_from_dict,
+)
 from rag_core.qa.domain.fact_check import CitedFactValidator
 from rag_core.rag.application.indexing import build_retriever
 from rag_core.rag.infrastructure.config import RagSettings, load_settings
@@ -86,6 +91,9 @@ from rag_core.rag.infrastructure.ollama import (
     OllamaClient,
     OllamaError,
 )
+from rag_core.research_gaps.application.services import GapService
+from rag_core.research_gaps.domain.rules import GapRuleBook
+from rag_core.research_gaps.infrastructure.inputs_acl import build_inputs
 from rag_core.transfer.application.services import TransferService
 from rag_core.transfer.domain.builder import TransferPackageBuilder
 from rag_core.transfer.domain.levels import RuleBook
@@ -113,6 +121,7 @@ from rag_core.transfer.infrastructure.sources_acl import (
     with_item_status,
 )
 from rag_core.transfer.infrastructure.sqlite_store import SqliteTransferStore
+from rag_core.transfer.infrastructure.tracking_acl import build_tracking, with_tracking
 
 KIT = f"rag-core {__version__} (phase 11 cyclic processing + transfer)"
 SEPARATOR_START = "======== PHASE 11 SUMMARY ========"
@@ -241,6 +250,27 @@ def package_line(p: BuiltPackage) -> str:
     )
 
 
+def attach_tracking(
+    root: Path, knowledge: dict, issues: list
+) -> tuple[dict, dict[str, object]]:
+    """Spec 10.3 project / research / gap data per node (soft-fail, not a gated check)."""
+    try:
+        pset = load_project_settings(root / "config" / "projects.yaml")
+        registry = registry_from_dict(read_registry_dict(root / pset.storage.registry_dir))
+        gaps = GapService(GapRuleBook(pset.gap_rules)).detect(
+            build_inputs(registry, issues, None, pset.as_of, thresholds=pset.gap_thresholds)
+        ).gaps
+        tracking = build_tracking(knowledge, registry, gaps)
+    except Exception as exc:  # noqa: BLE001 - extra content only; packages still build
+        return knowledge, {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    return with_tracking(knowledge, tracking), {
+        "ok": True,
+        "nodes": sum(1 for t in tracking.values() if not t.empty),
+        "projects": len(registry.projects),
+        "gaps": len(gaps),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Phase 11 cyclic node processing and upward transfer."
@@ -330,10 +360,12 @@ def main() -> int:
     csv_info: dict[str, object] = {}
     rerun: dict[str, object] = {}
     update: dict[str, object] = {}
+    tracking_info: dict[str, object] = {}
     if org is not None and ownership is not None:
         knowledge = build_knowledge(
             org, ownership, issues, executors, versions, leads, lacks
         )
+        knowledge, tracking_info = attach_tracking(root, knowledge, issues)
         try:
             plan = build_plan(tree_nodes(org))
         except Exception as exc:  # noqa: BLE001 - reported as a failed check
@@ -642,6 +674,7 @@ def main() -> int:
             "accepted_cases": [r.case_id for r in neg if r.accepted],
         },
         "store": store_info,
+        "tracking": tracking_info,
         "csv": csv_info,
         "rerun": rerun,
         "update": update,

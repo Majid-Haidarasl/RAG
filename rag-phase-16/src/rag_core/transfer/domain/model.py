@@ -10,6 +10,7 @@ from rag_core.shared_kernel.errors import InvariantError
 from rag_core.shared_kernel.events import DomainEvent
 from rag_core.shared_kernel.identifiers import NodeIdentifier
 from rag_core.shared_kernel.layer import LayerIndex
+from rag_core.transfer.domain.content import TransferContent
 
 
 class TransferDetailLevel(StrEnum):
@@ -67,6 +68,8 @@ class TransferPackage:
     citations: tuple[Citation, ...] = ()
     status: PackageStatus = PackageStatus.DRAFT
     min_judge_score: int = DEFAULT_MIN_JUDGE_SCORE
+    # typed spec 10.3 content next to the rendered ``fields`` (None for old packages)
+    content: TransferContent | None = None
     events: list[DomainEvent] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -84,6 +87,7 @@ class TransferPackage:
         rules: TransferRuleSet,
         fields: dict[str, str],
         citations: list[Citation],
+        content: TransferContent | None = None,
     ) -> TransferPackage:
         missing = [
             name
@@ -109,6 +113,7 @@ class TransferPackage:
             fields=dict(fields),
             citations=tuple(citations),
             min_judge_score=rules.min_judge_score,
+            content=content,
         )
         package.events.append(
             DomainEvent(

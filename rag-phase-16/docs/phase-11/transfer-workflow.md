@@ -64,6 +64,28 @@ Rules applied by `TransferPackageBuilder.build`:
 
 Expected for 1403-Q2 (real data): deputies receive 13 items in total, the CEO 8 (two closed items dropped: AR-ISS-034 at N-HW, AR-ISS-036 at N-SW), the Board 6 items in 3 issues — AR-ISS-024 (four sub-issues, reserved decision on AR-ISS-024/LEG, decision amount 95 million toman), AR-ISS-032, AR-ISS-031 — with AR-ISS-035 and AR-ISS-033 listed as omitted.
 
+### 4.1 Typed content (spec 10.3)
+
+Next to the rendered `fields`, every package carries `TransferContent` (`transfer/domain/content.py`), a set of typed value objects filled only from data the core already has. Nothing in it is written by a model; parts with no data stay empty.
+
+| Spec 10.3 item | Value object | Source |
+|---|---|---|
+| node identity and report phase | `ReportIdentity` | cycle, sender node and layer, target node and layer, detail level, names |
+| completed projects, research per project | `ProjectSummary` (`research`, `completed`) | Phase 12 project registry, projects owned by the node |
+| achievements, challenges | `TrackNote` | track records naming the node or attached to a project it owns |
+| current issues, sub-issues, progress | `IssueProgress` / `SubIssueProgress` | package items; progress is the recorded value (`recorded`) or the spec 14.1 factor estimate (`estimated`, `IssueContext.progress_estimate`) |
+| unresolved issues | `unresolved_issues`, `unsolved` | open item ids; unsolved-issue track records |
+| key research gaps | `GapNote` | research-gap rules, gaps naming the node |
+| executor capability | `ExecutorNote` | AR-EXE-023 capacity and item leads |
+| RFP and proposal status | `RfpStatus` | `Rfp` aggregates owned by the node (`open` / `evaluated`) |
+| decisions needed from above | `DecisionNote` | open items with a reserved decision, then blocked items |
+| citations | `citations` | the package citations |
+| judge score and explanation | `JudgeNote` | review verdicts (total, out of, accepted, reasons and notes) |
+
+Project, research, gap and RFP data reach the builder as `NodeKnowledge.tracking` (`transfer/infrastructure/tracking_acl.py`: `node_tracking`, `build_tracking`, `with_tracking`, `rfp_status`). A parent merges its own tracking with its children's (one copy per id), so the Board package lists everything that passed through accepted child packages. `scripts/run_transfer_check.py` attaches it from `config/projects.yaml` (registry and gap rules) as a soft-fail extra, reported as `tracking` in the JSON; it is not a gated check and the text templates are unchanged.
+
+The typed content is in `PackageDraft.content`, `TransferPackage.content`, `BuiltPackage.transfer_content` (with judge notes) and in the stored payload under `content`, so it is part of `content_hash`: a database written before this change gets one new revision per package on the next run. `TransferContent.from_payload` reads any stored payload; an older payload without `content` is rebuilt from its `items`, `capacity`, `citations` and `review` (node names and tracking data were not stored then and stay empty).
+
 ## 5. Quality gate
 
 `PackageReviewer.review`:
@@ -144,6 +166,7 @@ Test system: Ubuntu 24.04.5 LTS, Python 3.12.3; project at `~/Desktop/RAG`. Olla
 * Package texts are templates: correct and checkable, not elegant prose. The AI suggestion is advice next to the package, not a replacement; in the reference run no suggestion passed (0/12) because they did not cover every item. A separate rubric for short advice, or a prompt that asks for all items, would be needed before suggestions can be accepted.
 * Leads and knowledge gaps come from the Phase 9 IKE analysis of AR-ISS-024 only; the other issues show `lead none`.
 * The rule judge checks ids, numbers, item coverage, lead pairing and language, not meaning; the live LLM judge is the same model family as the writer (see Phase 10 on self-judging bias).
+* Typed content copies stored titles and states; RFP data is attached only when a caller passes `Rfp` aggregates (the transfer check has none), and research gaps there are computed without the IKE digest, so knowledge-lack and executor gaps that need it do not appear.
 * A rejected child package is not forwarded; the parent then reports `received packages k of n`, so the gap is visible upstream.
 
 ## 11. Deliver latest accepted package (UC-09)

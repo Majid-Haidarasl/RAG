@@ -173,3 +173,14 @@ def test_ike_digest_to_leads_and_lacks() -> None:
     )
     assert leads["AR-ISS-024/WIN"] == ("", "", (), ())
     assert lacks == {"AR-ISS-024/HW": ("AR-HW-013",)}
+
+
+def test_issue_context_estimates_progress_when_not_recorded(world) -> None:
+    from dataclasses import replace
+
+    issue = _issue(world[2], "AR-ISS-024")
+    assert issue_context(issue).progress_estimate is None
+    ctx = issue_context(replace(issue, explicit_progress=None))
+    assert ctx.progress is None and ctx.progress_estimate is not None
+    assert 0 <= ctx.progress_estimate <= 99
+    assert ctx.to_dict()["progress_estimate"] == ctx.progress_estimate

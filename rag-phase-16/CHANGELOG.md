@@ -5,6 +5,14 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- TransferPackage carries typed content (spec 10.3) next to its text fields:
+  `TransferContent` in `transfer/domain/content.py` with node identity, projects
+  and their research, achievements, challenges, issues with sub-issues and
+  progress (recorded or the 14.1 estimate), unresolved issues, research gaps,
+  executor note, RFP status, decisions needed, citations and judge notes. Filled
+  from existing data only; project, gap and RFP data come through
+  `transfer/infrastructure/tracking_acl.py`. Stored payloads include it (one new
+  revision per package); older payloads still load via `from_payload`.
 - Generated RFPs, proposal evaluation reports and bidder feedback are recorded
   as knowledge items (spec 7.1, 15.1): `GeneratedDocument` and
   `GeneratedKnowledgeRecorder` in the knowledge context, ACLs in `rfp` and
