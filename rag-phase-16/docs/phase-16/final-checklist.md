@@ -140,7 +140,7 @@ Every phase from 4 to 16 printed `status: PASS`.
 |---|---|
 | `checklist:` line | `deliverables=80 done=64 external=12 run=3 planned=1 phases=16 problems=0` |
 | `checklist_phases:` line | `1=done 2=done 3=done … 15=done 16=partial` (3–15 all done; phase 2 done because the kit ships the registry, other phase-2 items remain external in rag-phase-02) |
-| Tests | about 1840 core and 46 api; a few may be skipped depending on the machine |
+| Tests | about 1840 core and 46 api at release; core suite now 1980 (10 Azar 1405 / 1 Dec 2026); a few may be skipped depending on the machine |
 | Coverage | line 96.3 % (13977/14509), branch 89.8 % (3595/4002), 292 modules |
 | Release check | `status: PASS`, 12/12 checks ok, `readiness: ready=yes live_confirmed=4/4` |
 | Results file | `results/phase-16/release-check-20261123T224140Z.json` |
