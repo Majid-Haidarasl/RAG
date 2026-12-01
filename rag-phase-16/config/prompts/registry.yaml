@@ -1,0 +1,231 @@
+# Central prompt registry (spec 8.3). The prompt texts and versions stay in their own files;
+# this file classifies them and records output format, citation behaviour, rubric link,
+# placeholders and test records. content_sha256 locks each prompt text: change the wording ->
+# bump `version` in the prompt file and update the hash here (tests/unit/models/test_prompt_registry.py).
+# Loaded by src/rag_core/models/infrastructure/prompt_registry_yaml.py (soft-fail).
+registry_version: 1.0.0
+
+categories:
+  question_answering:
+    status: registered
+    title_fa: پرسش و پاسخ
+    prompts: [qa.answer, qa.answer_complete]
+    assets: [qa.messages]
+  technical_summary:
+    status: registered
+    title_fa: خلاصه‌سازی فنی
+    prompts: [ike.summary]
+  managerial_summary:
+    status: shared
+    title_fa: خلاصه‌سازی مدیریتی و اجرایی
+    prompts: [transfer.suggestions]
+    note: >-
+      No separate template. transfer.suggestions has executive (Board) and managerial (CEO)
+      audiences. Phase 2 summary.transfer@1.0.0 had an executive level; it is not wired here.
+    external_ref: rag-phase-02/config/prompt-registry.json#summary.transfer@1.0.0
+  issue_decomposition:
+    status: external
+    title_fa: تجزیه مسئله
+    external_ref: rag-phase-02/config/prompt-registry.json#issue.decompose@1.1.0
+    implementation: src/rag_core/issues/domain/decomposition.py
+    note: >-
+      The kit decomposes with deterministic rules; the IssueDecomposer port has no LLM adapter.
+      The Phase 2 prompt was tested in runs 20261109-184242 and 20261109-191910
+      (rag-phase-02/docs/phase-02/prompt-test-plan.md sections 9 and 10).
+  subissue_comparison:
+    status: deterministic
+    title_fa: مقایسه زیرمسئله‌ها
+    implementation: src/rag_core/issues/domain/comparison.py
+  executor_analysis:
+    status: deterministic
+    title_fa: تحلیل تخصص مجریان
+    implementation: src/rag_core/executors/domain/matching.py
+  research_gap:
+    status: deterministic
+    title_fa: شناسایی شکاف پژوهشی
+    implementation: src/rag_core/research_gaps/domain/rules.py
+  transfer_preparation:
+    status: registered
+    title_fa: آماده‌سازی انتقال دانش
+    prompts: [transfer.suggestions]
+  rfp_generation:
+    status: registered
+    title_fa: تولید RFP
+    prompts: [rfp-summary, rfp-summary-ids]
+    assets: [rfp-sections]
+  proposal_evaluation:
+    status: deterministic
+    title_fa: ارزیابی پیشنهاد
+    implementation: src/rag_core/proposals/domain/evaluation.py
+  feedback_generation:
+    status: registered
+    title_fa: تولید بازخورد
+    prompts: [rfp-feedback, rfp-feedback-ids]
+  llm_as_judge:
+    status: registered
+    title_fa: امتیازدهی LLM به‌عنوان داور
+    prompts: [judge.qa, judge.summary, judge.qa.strict, judge.summary.strict]
+    assets: [judge.rubric]
+
+assets:
+  qa.messages: {path: config/prompts/qa/messages.yaml, role: fixed reply messages for Q&A}
+  rfp-sections: {path: config/prompts/rfp/sections.yaml, role: RFP section headings}
+  judge.rubric: {path: config/prompts/judge/rubric.yaml, role: "judge rubric: 5 criteria, 20 points, accept at 18"}
+
+prompts:
+  qa.answer:
+    path: config/prompts/qa/answer.yaml
+    category: question_answering
+    output_format: text_or_refusal
+    citation: source_labels
+    placeholders: {syntax: template, fields: [system, user], names: [answer_language, context, node, question, refusal_token]}
+    content_sha256: 9eeea2e720672fa89b3f24970471510099f2eae15ae0883f555dfb3fd6c5d792
+    rubric: {id: judge.rubric, kinds: [qa_answer, qa_refusal]}
+    tests: [tests/unit/qa/test_qa_language_prompts.py, tests/unit/tuning/test_tuning_services.py]
+    evaluations: [docs/phase-08/rag-pipeline.md, docs/phase-14/model-and-prompt-evaluation.md]
+  qa.answer_complete:
+    path: config/prompts/qa/answer_complete.yaml
+    category: question_answering
+    output_format: text_or_refusal
+    citation: source_labels
+    placeholders: {syntax: template, fields: [system, user], names: [answer_language, context, node, question, refusal_token]}
+    content_sha256: 0eefd6905f63994dba3ee2d574c824e391b3b2ce7761a1dcd57052fd7400c7bc
+    rubric: {id: judge.rubric, kinds: [qa_answer, qa_refusal]}
+    tests: [tests/unit/tuning/test_tuning_services.py]
+    evaluations: [docs/phase-14/model-and-prompt-evaluation.md]
+  ike.summary:
+    path: config/prompts/ike/summary.yaml
+    category: technical_summary
+    output_format: text
+    citation: copy_ids
+    placeholders: {syntax: braces, fields: [system_en, system_fa, user_en, user_fa], names: [facts]}
+    content_sha256: 488b3f0a92280d487c01a26028a9f64c0f4bfbc83a770472aaf287c1484ef57c
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/ike/test_ike_summary.py]
+    evaluations: [docs/phase-09/ike-model.md, docs/phase-10/scoring-framework.md]
+  transfer.suggestions:
+    path: config/prompts/transfer/suggestions.yaml
+    category: transfer_preparation
+    output_format: json
+    json_keys: [summary, raise, reason]
+    citation: copy_ids
+    placeholders: {syntax: braces, fields: [system_en, system_fa, user_en, user_fa], names: [audience, facts, ids, sentences]}
+    content_sha256: 9e413a233c0da972b5def3ed23cd700931cf0b4ff1c76c65d7409030f78dbcc5
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/transfer/test_transfer_suggestions.py]
+    evaluations: [docs/phase-11/transfer-workflow.md]
+  rfp-summary:
+    path: config/prompts/rfp/rfp_summary.yaml
+    category: rfp_generation
+    output_format: json
+    json_keys: [summary, questions]
+    citation: copy_ids
+    placeholders: {syntax: braces, fields: [system_en, system_fa, user_en, user_fa], names: [facts, items]}
+    content_sha256: c6fee6f19c272a43b1d55870b850dd95231147e3123d143361f103710e0a8dce
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/rfp/test_rfp_prompts.py]
+    evaluations: [docs/phase-13/rfp-and-evaluation.md, docs/phase-14/model-and-prompt-evaluation.md]
+  rfp-summary-ids:
+    path: config/prompts/rfp_ids/rfp_summary.yaml
+    category: rfp_generation
+    output_format: json
+    json_keys: [summary, questions, ids_used]
+    citation: required_ids
+    placeholders: {syntax: braces, fields: [system_en, system_fa, user_en, user_fa], names: [checklist, facts]}
+    content_sha256: 1e3608fc0a98a28fa594769356bcdd5f1002e278f2e407a6f0f34c1fc47cc677
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/tuning/test_tuning_ids_acl.py]
+    evaluations: [docs/phase-14/model-and-prompt-evaluation.md]
+  rfp-feedback:
+    path: config/prompts/rfp/feedback.yaml
+    category: feedback_generation
+    output_format: json
+    json_keys: [feedback, questions]
+    citation: copy_ids
+    placeholders: {syntax: braces, fields: [system_en, system_fa, user_en, user_fa], names: [facts, items]}
+    content_sha256: 427c82a1b933657de9120765139529551739a8f3eebf526c92094c06d98aed35
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/rfp/test_rfp_prompts.py]
+    evaluations: [docs/phase-13/rfp-and-evaluation.md, docs/phase-14/model-and-prompt-evaluation.md]
+  rfp-feedback-ids:
+    path: config/prompts/rfp_ids/feedback.yaml
+    category: feedback_generation
+    output_format: json
+    json_keys: [feedback, questions, ids_used]
+    citation: required_ids
+    placeholders: {syntax: braces, fields: [system_en, system_fa, user_en, user_fa], names: [checklist, facts]}
+    content_sha256: 6e9b63316329ab7d910b3bbed0dd3ba499f3d3a456ee970f4a146e746839f26d
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/tuning/test_tuning_ids_acl.py]
+    evaluations: [docs/phase-14/model-and-prompt-evaluation.md]
+  judge.qa:
+    path: config/prompts/judge/qa.yaml
+    category: llm_as_judge
+    output_format: json
+    citation: judged
+    placeholders: {syntax: template, fields: [system, user, retry_note], names: [accept_total, criteria, language_name, node, out_of, output, reference, reply_format, scope_note, sources, status_note, task]}
+    content_sha256: 859c1284dcf779bc4437f0885ad217c06b0289d753f31f99a13b225ec72002d0
+    rubric: {id: judge.rubric, kinds: [qa_answer, qa_refusal]}
+    tests: [tests/unit/judge/test_judge_llm_service.py, tests/unit/judge/test_judge_config.py]
+    evaluations: [docs/phase-10/scoring-framework.md, docs/phase-14/model-and-prompt-evaluation.md]
+  judge.summary:
+    path: config/prompts/judge/summary.yaml
+    category: llm_as_judge
+    output_format: json
+    citation: judged
+    placeholders: {syntax: template, fields: [system, user, retry_note], names: [accept_total, criteria, items, language_name, out_of, output, reply_format, sources, task]}
+    content_sha256: e51659da1fc7bfd578d1bc03efb8ce3472aa14d385765c82bb6348f2632fb18c
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/judge/test_judge_llm_service.py, tests/unit/judge/test_judge_config.py]
+    evaluations: [docs/phase-10/scoring-framework.md]
+  judge.qa.strict:
+    path: config/prompts/judge_strict/qa.yaml
+    category: llm_as_judge
+    output_format: json
+    citation: judged
+    placeholders: {syntax: template, fields: [system, user, retry_note], names: [accept_total, checklist, criteria, language_name, node, out_of, output, reply_format, scope_note, sources, status_note, task]}
+    content_sha256: 0ce4c8c4efa97fb856c4eefb3757bb70a567fee77c884e4e701dac5f20a69629
+    rubric: {id: judge.rubric, kinds: [qa_answer, qa_refusal]}
+    tests: [tests/unit/tuning/test_tuning_strict_prompts.py]
+    evaluations: [docs/phase-14/model-and-prompt-evaluation.md]
+  judge.summary.strict:
+    path: config/prompts/judge_strict/summary.yaml
+    category: llm_as_judge
+    output_format: json
+    citation: judged
+    placeholders: {syntax: template, fields: [system, user, retry_note], names: [accept_total, checklist, criteria, language_name, out_of, output, reply_format, sources, task]}
+    content_sha256: 666444c597911e5512e5edd997dcdb7c691d0a1602246980a161debf92e81cd5
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/tuning/test_tuning_strict_prompts.py]
+    evaluations: [docs/phase-14/model-and-prompt-evaluation.md]
+  prioritization.advice:
+    path: config/prompts/prioritization/advice.yaml
+    category: other
+    output_format: json
+    citation: copy_ids
+    placeholders: {syntax: none, fields: [system_en, system_fa], names: []}
+    content_sha256: 61834040ff373d09a5ca93645aa3dd81715724241b50cbcc22973b22ce4275cc
+    rubric: {id: judge.rubric, kinds: [ike_summary]}
+    tests: [tests/unit/prioritization/test_priority_advice.py]
+    note: >-
+      key-issue advice (spec 14.2); the user message is built in code. Live advice results are in
+      docs/phase-12/project-knowledge.md section 5.
+  knowledge.embedding_dedup:
+    path: config/prompts/knowledge/embedding_dedup.yaml
+    category: other
+    output_format: json
+    json_keys: [verdict]
+    citation: none
+    placeholders: {syntax: none, fields: [system], names: []}
+    content_sha256: 3cddf70757f438232f215eaa26bb0b4ab11e1d2211fe90782248dd8157186b47
+    tests: [tests/unit/knowledge/test_embedding_dedup.py]
+    note: near-duplicate check (spec 7.7)
+  lvm.page_text:
+    path: config/prompts/lvm/page_text.yaml
+    category: other
+    output_format: text
+    citation: none
+    placeholders: {syntax: none, fields: [system, user], names: []}
+    content_sha256: 6eae20b0e1a4f1b774ea83711483cba2bd49818706c7977b4d87345c204be116
+    tests: [tests/unit/ingestion/test_lvm_extraction.py]
+    note: page image transcription for visual ingestion

@@ -5,6 +5,13 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Central prompt registry (spec 8.3): `config/prompts/registry.yaml` with
+  `models/domain/prompt_registry.py` and a soft-fail loader. It lists every
+  kit prompt with category, task type, version (from the prompt file), a
+  content hash that locks the text, output format, citation behaviour, rubric
+  link, placeholders and test records. All twelve 8.3 categories are listed;
+  issue decomposition is external (Phase 2 prompt) and four categories are
+  deterministic with no prompt. No new prompt text.
 - Issue progress follows the spec 14.1 factors when no progress is recorded:
   `factor_progress` in `issues/domain/progress.py` (sub-issues defined,
   supporting knowledge, executor mapping, proposed answer, required research,

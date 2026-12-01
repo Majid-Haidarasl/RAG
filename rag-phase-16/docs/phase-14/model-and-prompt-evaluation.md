@@ -32,6 +32,37 @@ Issue #14 asks for prompt testing, model tuning and sample evaluation. They form
 
 The baseline prompts stay where they were (`config/prompts/qa/answer.yaml`, `config/prompts/judge/`, `config/prompts/rfp/`), so Phases 8–13 behave exactly as before. The strict judge prompts live in their own folder because the Phase 10 loader requires each output kind to be covered once per folder.
 
+### Prompt registry (spec 8.3)
+
+`config/prompts/registry.yaml` is the central registry over these prompt files. The prompt texts stay where they are. Domain: `models/domain/prompt_registry.py`; loader: `models/infrastructure/prompt_registry_yaml.py` (soft-fail: no registry → empty registry and one warning; a missing prompt file → that record is skipped with one warning). For each prompt it records:
+
+- the spec 8.3 category and the task type;
+- the version, read from the prompt file;
+- `content_sha256`, which locks the text: a wording change without a version bump and a new hash fails `tests/unit/models/test_prompt_registry.py`;
+- the output format (`text`, `json` with its keys, `text_or_refusal`) and the citation behaviour (`source_labels`, `copy_ids`, `required_ids`, `judged`, `none`);
+- the judge rubric and output kinds it is scored with;
+- the placeholders and template fields (assembly rule: the declared placeholders equal the ones in the text, and rendering with all of them leaves none);
+- the test records: unit tests and evaluation documents that cover it.
+
+Coverage of the twelve spec 8.3 categories:
+
+| Category | Status | Prompt(s) / where |
+|---|---|---|
+| Q&A | registered | `qa.answer`, `qa.answer_complete` |
+| Technical summary | registered | `ike.summary` |
+| Managerial / executive summary | shared | `transfer.suggestions` (executive and managerial audiences); no separate template |
+| Issue decomposition | external | Phase 2 `issue.decompose@1.1.0` in `rag-phase-02/config/prompt-registry.json`, not wired; the kit uses the rules in `issues/domain/decomposition.py` |
+| Sub-issue comparison | deterministic | `issues/domain/comparison.py`, no prompt |
+| Executor expertise analysis | deterministic | `executors/domain/matching.py`, no prompt |
+| Research-gap identification | deterministic | `research_gaps/domain/rules.py`, no prompt |
+| Knowledge-transfer preparation | registered | `transfer.suggestions` |
+| RFP generation | registered | `rfp-summary`, `rfp-summary-ids` (+ `rfp-sections` headings) |
+| Proposal evaluation | deterministic | `proposals/domain/evaluation.py`, no prompt |
+| Feedback generation | registered | `rfp-feedback`, `rfp-feedback-ids` |
+| LLM-as-judge | registered | `judge.qa`, `judge.summary`, `judge.qa.strict`, `judge.summary.strict` (+ `judge.rubric`) |
+
+No prompt text was written for the external and deterministic categories. Those tasks run without a model in this kit.
+
 ## 2. Gold set
 
 `eval/datasets/armanrayan-qa.jsonl` holds **16 pairs = 32 items**, one JSON object per line. A pair is the same question in Persian and English, asked from the same node.
