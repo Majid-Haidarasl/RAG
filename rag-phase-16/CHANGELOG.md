@@ -5,6 +5,12 @@ Phases 1 and 2 were planning kits in their own folders (`rag-phase-01`, `rag-pha
 
 ## [Unreleased]
 
+- Generated RFPs, proposal evaluation reports and bidder feedback are recorded
+  as knowledge items (spec 7.1, 15.1): `GeneratedDocument` and
+  `GeneratedKnowledgeRecorder` in the knowledge context, ACLs in `rfp` and
+  `proposals`, with the kind as `subject_domain`, origin issues and source
+  references in the version metadata and the normal version lifecycle.
+  `run_rfp_check.py` reports them as `knowledge_records`.
 - Central prompt registry (spec 8.3): `config/prompts/registry.yaml` with
   `models/domain/prompt_registry.py` and a soft-fail loader. It lists every
   kit prompt with category, task type, version (from the prompt file), a
